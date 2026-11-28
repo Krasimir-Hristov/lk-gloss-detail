@@ -26,8 +26,11 @@ export const LanguageSwitcher = () => {
 
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
+				const shouldRestoreFocus = Boolean(containerRef.current?.contains(document.activeElement));
 				setIsOpen(false);
-				toggleRef.current?.focus();
+				if (shouldRestoreFocus) {
+					toggleRef.current?.focus();
+				}
 			}
 		};
 

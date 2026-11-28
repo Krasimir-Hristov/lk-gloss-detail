@@ -42,7 +42,7 @@ vi.mock("@/lib/ai/translation", () => ({
 const wrapWriteResult = (record: AdminServiceItem) => {
 	const result = { data: record, error: null as null };
 	return {
-		select: () => ({ single: async () => result, maybeSingle: async () => result }),
+		select: () => ({ single: async () => result }),
 		then: (
 			onfulfilled?: (val: { data: AdminServiceItem; error: null }) => unknown,
 			onrejected?: (reason: unknown) => unknown,
@@ -57,10 +57,6 @@ const createMockSupabase = () => ({
 				single: async () => ({
 					data: mockState.existingService,
 					error: mockState.existingService ? null : { message: "Not found" },
-				}),
-				maybeSingle: async () => ({
-					data: mockState.existingService,
-					error: null,
 				}),
 			})),
 		})),
@@ -250,19 +246,13 @@ describe("Admin Services Translation Diff-Check", () => {
 		expect(trEditRes.success).toBe(true);
 		expect(mockTranslateServicePair).toHaveBeenCalledTimes(1);
 		expect(mockTranslateServicePair).toHaveBeenCalledWith(
-			expect.objectContaining({
-				name: PRO_NAME.tr,
-				sourceLocale: "tr",
-			}),
+			expect.objectContaining({ name: PRO_NAME.tr, sourceLocale: "tr" }),
 		);
 		expect(mockUpdatePayloads[1]?.name).toEqual(PRO_NAME);
 	});
 
 	it("calls translateServicePair once on createService and invalidates services cache tag", async () => {
-		const res = await createService({
-			...BASE_INPUT,
-			name: PRO_NAME.de,
-		});
+		const res = await createService({ ...BASE_INPUT, name: PRO_NAME.de });
 
 		expect(res.success).toBe(true);
 		expect(mockTranslateServicePair).toHaveBeenCalledTimes(1);
@@ -289,5 +279,19 @@ describe("Admin Services Translation Diff-Check", () => {
 		expect(mockUpdatePayloads[0]?.name).toEqual(legacyName);
 		expect(mockUpdatePayloads[0]?.short_description).toEqual(legacyDesc);
 		expect(mockUpdatePayloads[1]?.name).toEqual(legacyName);
+	});
+
+	it("retains nested en and el translations on price-only updateService", async () => {
+		const nestedMap = { de: EXISTING_NAME.de, en: EXISTING_NAME.en, el: EXISTING_NAME.el };
+		mockState.existingService = {
+			...(mockState.existingService as AdminServiceItem),
+			name: { de: JSON.stringify(nestedMap) },
+		};
+
+		const res = await updateService(SERVICE_ID, { ...BASE_INPUT, price_small: 75 });
+
+		expect(res.success).toBe(true);
+		expect(mockTranslateServicePair).not.toHaveBeenCalled();
+		expect(mockUpdatePayloads[0]?.name).toEqual(nestedMap);
 	});
 });

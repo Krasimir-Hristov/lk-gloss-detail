@@ -37,7 +37,7 @@ const unwrapLocalizedField = (
 	while (typeof parsedField === "string") {
 		try {
 			const attempt: unknown = JSON.parse(parsedField);
-			if (typeof attempt === "object" && attempt !== null) {
+			if (typeof attempt === "object" && attempt !== null && !Array.isArray(attempt)) {
 				parsedField = attempt as Record<string, string>;
 			} else if (typeof attempt === "string" && attempt !== parsedField) {
 				parsedField = attempt;
@@ -50,6 +50,42 @@ const unwrapLocalizedField = (
 	}
 
 	return parsedField;
+};
+
+const isSafeKey = (key: string): boolean =>
+	key !== "__proto__" && key !== "constructor" && key !== "prototype";
+
+const flattenLocalizedObject = (obj: Record<string, string>): Record<string, string> => {
+	const flattened: Record<string, string> = {};
+
+	// Pass 1: preserve explicitly stored translations from nested locale JSON strings
+	for (const [, rawValue] of Object.entries(obj)) {
+		if (typeof rawValue !== "string") continue;
+		const unwrapped = unwrapLocalizedField(rawValue);
+		if (unwrapped && typeof unwrapped === "object") {
+			for (const [innerKey, innerVal] of Object.entries(unwrapped)) {
+				if (
+					isSafeKey(innerKey) &&
+					typeof innerVal === "string" &&
+					innerVal.length > 0 &&
+					!flattened[innerKey]
+				) {
+					flattened[innerKey] = innerVal;
+				}
+			}
+		}
+	}
+
+	// Pass 2: explicit direct outer strings take precedence over nested values
+	for (const [key, rawValue] of Object.entries(obj)) {
+		if (!isSafeKey(key) || typeof rawValue !== "string") continue;
+		const unwrapped = unwrapLocalizedField(rawValue);
+		if (typeof unwrapped === "string" && unwrapped.length > 0) {
+			flattened[key] = unwrapped;
+		}
+	}
+
+	return flattened;
 };
 
 const pickLocaleFromObject = (
@@ -66,19 +102,6 @@ const pickLocaleFromObject = (
 	);
 };
 
-const unwrapNestedLocaleValue = (value: string, locale: string, allowFallback: boolean): string => {
-	if (!value) return "";
-	try {
-		const attempt: unknown = JSON.parse(value);
-		if (typeof attempt === "object" && attempt !== null) {
-			return String(pickLocaleFromObject(attempt as Record<string, string>, locale, allowFallback));
-		}
-	} catch {
-		// Plain string value
-	}
-	return String(value);
-};
-
 /** Returns only the value explicitly stored for `locale`, without falling back to `de`. */
 export const getExactLocalizedText = (
 	field: Record<string, string> | string | null | undefined,
@@ -88,8 +111,7 @@ export const getExactLocalizedText = (
 	if (!parsedField) return "";
 
 	if (typeof parsedField === "object") {
-		const value = pickLocaleFromObject(parsedField, locale, false);
-		return unwrapNestedLocaleValue(value, locale, false);
+		return flattenLocalizedObject(parsedField)[locale] ?? "";
 	}
 
 	return locale === DEFAULT_LOCALE ? String(parsedField) : "";
@@ -103,8 +125,7 @@ export function getLocalizedText(
 	if (!parsedField) return "";
 
 	if (typeof parsedField === "object") {
-		const value = pickLocaleFromObject(parsedField, locale, true);
-		return unwrapNestedLocaleValue(value, locale, true);
+		return pickLocaleFromObject(flattenLocalizedObject(parsedField), locale, true);
 	}
 
 	return String(parsedField);
