@@ -1,4 +1,4 @@
-import { Geist, Geist_Mono, Montserrat } from "next/font/google";
+import { Geist, JetBrains_Mono, Montserrat } from "next/font/google";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
@@ -30,9 +30,9 @@ const geistSans = Geist({
 	subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
+const jetbrainsMono = JetBrains_Mono({
 	variable: "--font-geist-mono",
-	subsets: ["latin"],
+	subsets: ["latin", "latin-ext", "greek"],
 });
 
 type Props = {
@@ -86,7 +86,7 @@ const LocaleLayout = async ({ children, params }: Props) => {
 		<html
 			lang={locale}
 			data-scroll-behavior="smooth"
-			className={`${montserrat.variable} ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+			className={`${montserrat.variable} ${geistSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
 		>
 			<head>
 				<link rel="preconnect" href="https://fonts.googleapis.com" />
