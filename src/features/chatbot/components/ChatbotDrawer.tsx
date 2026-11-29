@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Bot, RotateCcw, X } from "lucide-react";
+import { Bot, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef } from "react";
 
@@ -10,6 +10,7 @@ import { ChatMessageList } from "@/features/chatbot/components/ChatMessageList";
 import { useChatbot } from "@/features/chatbot/hooks/useChatbot";
 import {
 	ChatbotSseChunkSchema,
+	MAX_CHATBOT_HISTORY_CONTENT_LENGTH,
 	MAX_CHATBOT_HISTORY_ITEMS,
 	createMessage,
 } from "@/features/chatbot/schemas/chatbot";
@@ -29,7 +30,6 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({ onEscapeClose }) =
 		replaceLastAssistantIfEmpty,
 		isLoading,
 		setLoading,
-		resetConversation,
 	} = useChatbot();
 	const abortRef = useRef<AbortController | null>(null);
 
@@ -61,11 +61,6 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({ onEscapeClose }) =
 		};
 	}, [isOpen, closeDrawer, onEscapeClose]);
 
-	const handleReset = useCallback(() => {
-		cancelRequest();
-		resetConversation();
-	}, [cancelRequest, resetConversation]);
-
 	const handleSend = async (content: string) => {
 		const history = useChatbot
 			.getState()
@@ -73,7 +68,7 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({ onEscapeClose }) =
 			.slice(-MAX_CHATBOT_HISTORY_ITEMS)
 			.map((m) => ({
 				role: m.role,
-				content: m.content,
+				content: m.content.trim().slice(0, MAX_CHATBOT_HISTORY_CONTENT_LENGTH),
 			}));
 
 		addMessage(createMessage("user", content));
@@ -84,9 +79,9 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({ onEscapeClose }) =
 
 		const controller = new AbortController();
 		abortRef.current = controller;
+		const isRequestStale = () => controller.signal.aborted || abortRef.current !== controller;
 
-		let receivedContent = false;
-		let streamError: string | null = null;
+		let accumulatedContent = "";
 
 		try {
 			const response = await fetch("/api/chatbot/message", {
@@ -100,8 +95,11 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({ onEscapeClose }) =
 				signal: controller.signal,
 			});
 
+			if (isRequestStale()) return;
+
 			if (!response.ok) {
 				const err: unknown = await response.json().catch(() => ({ error: "Request failed" }));
+				if (isRequestStale()) return;
 				const errorMessage =
 					typeof err === "object" &&
 					err !== null &&
@@ -122,6 +120,7 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({ onEscapeClose }) =
 			let buffer = "";
 
 			const processLine = (line: string) => {
+				if (isRequestStale()) return;
 				const trimmed = line.trim();
 				if (!trimmed || !trimmed.startsWith("data: ")) return;
 
@@ -132,11 +131,10 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({ onEscapeClose }) =
 					const raw: unknown = JSON.parse(dataStr);
 					const parsed = ChatbotSseChunkSchema.parse(raw);
 					if (parsed.content) {
-						receivedContent = true;
+						accumulatedContent += parsed.content;
 						appendToLastMessage(parsed.content);
 					}
 					if (parsed.error) {
-						streamError = parsed.error;
 						console.error("[chatbot] Stream error:", parsed.error);
 					}
 				} catch {
@@ -146,6 +144,7 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({ onEscapeClose }) =
 
 			while (true) {
 				const { done, value } = await reader.read();
+				if (isRequestStale()) return;
 				if (done) break;
 
 				buffer += decoder.decode(value, { stream: true });
@@ -162,11 +161,12 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({ onEscapeClose }) =
 				processLine(buffer);
 			}
 
-			if ((streamError && !receivedContent) || !receivedContent) {
+			if (isRequestStale()) return;
+			if (accumulatedContent.trim().length === 0) {
 				replaceLastAssistantIfEmpty(t("errorFallback"));
 			}
 		} catch (err) {
-			if (err instanceof Error && err.name === "AbortError") return;
+			if (isRequestStale() || (err instanceof Error && err.name === "AbortError")) return;
 			console.error("[chatbot] Send failed:", err);
 			replaceLastAssistantIfEmpty(t("errorFallback"));
 		} finally {
@@ -207,26 +207,15 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({ onEscapeClose }) =
 							<p className="text-xs text-[#958da2]">{t("online")}</p>
 						</div>
 
-						{/* Actions */}
-						<div className="flex items-center gap-1">
-							<button
-								type="button"
-								onClick={handleReset}
-								className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#ccc3d9] transition-colors hover:bg-white/10 hover:text-white"
-								aria-label={t("resetChat")}
-								title={t("resetChat")}
-							>
-								<RotateCcw className="h-4 w-4" />
-							</button>
-							<button
-								type="button"
-								onClick={closeDrawer}
-								className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#ccc3d9] transition-colors hover:bg-white/10 hover:text-white"
-								aria-label={t("close")}
-							>
-								<X className="h-5 w-5" />
-							</button>
-						</div>
+						{/* Close button */}
+						<button
+							type="button"
+							onClick={closeDrawer}
+							className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[#ccc3d9] transition-colors hover:bg-white/10 hover:text-white"
+							aria-label={t("close")}
+						>
+							<X className="h-5 w-5" />
+						</button>
 					</div>
 
 					{/* Messages */}

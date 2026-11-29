@@ -343,7 +343,6 @@
 		"typing": "Typing...",
 		"openChat": "Open chat",
 		"closeChat": "Close chat",
-		"resetChat": "New chat",
 		"errorFallback": "Sorry, something went wrong. Please try again.",
 		"links": {
 			"services": "Services",

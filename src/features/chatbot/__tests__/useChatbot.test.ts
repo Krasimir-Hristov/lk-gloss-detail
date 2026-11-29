@@ -26,7 +26,7 @@ describe("useChatbot store", () => {
 		expect("persist" in useChatbot).toBe(false);
 	});
 
-	it("adds greeting on first toggleOpen and resets to a single fresh greeting on resetConversation", () => {
+	it("adds greeting on first toggleOpen and clears messages via clearMessages", () => {
 		useChatbot.getState().toggleOpen();
 
 		let state = useChatbot.getState();
@@ -36,29 +36,34 @@ describe("useChatbot store", () => {
 		expect(state.messages[0]?.isGreeting).toBe(true);
 
 		useChatbot.getState().addMessage(createMessage("user", "Hello there"));
-		useChatbot.getState().setLoading(true);
 		expect(useChatbot.getState().messages).toHaveLength(2);
-		expect(useChatbot.getState().isLoading).toBe(true);
 
-		useChatbot.getState().resetConversation();
+		useChatbot.getState().clearMessages();
 
 		state = useChatbot.getState();
-		expect(state.isLoading).toBe(false);
-		expect(state.messages).toHaveLength(1);
-		expect(state.messages[0]?.role).toBe("assistant");
-		expect(state.messages[0]?.isGreeting).toBe(true);
+		expect(state.messages).toEqual([]);
 	});
 
-	it("replaces an empty non-greeting assistant bubble in-place via replaceLastAssistantIfEmpty", () => {
+	it("replaces an empty or whitespace-only non-greeting assistant bubble in-place via replaceLastAssistantIfEmpty", () => {
 		useChatbot.getState().addMessage(createMessage("user", "Question"));
 		useChatbot.getState().addMessage(createMessage("assistant", ""));
 
 		useChatbot.getState().replaceLastAssistantIfEmpty("Fallback response");
 
-		const { messages } = useChatbot.getState();
+		let { messages } = useChatbot.getState();
 		expect(messages).toHaveLength(2);
 		expect(messages[1]?.role).toBe("assistant");
 		expect(messages[1]?.content).toBe("Fallback response");
+
+		useChatbot.getState().addMessage(createMessage("user", "Follow-up"));
+		useChatbot.getState().addMessage(createMessage("assistant", " \n\t "));
+
+		useChatbot.getState().replaceLastAssistantIfEmpty("Fallback for whitespace");
+
+		messages = useChatbot.getState().messages;
+		expect(messages).toHaveLength(4);
+		expect(messages[3]?.role).toBe("assistant");
+		expect(messages[3]?.content).toBe("Fallback for whitespace");
 	});
 
 	it("appends a new assistant bubble in replaceLastAssistantIfEmpty when last message has content or is user", () => {

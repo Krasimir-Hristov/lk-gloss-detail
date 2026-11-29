@@ -31,7 +31,7 @@ export const ChatMessageList: React.FC = () => {
 				idx === displayMessages.length - 1 &&
 				msg.role === "assistant" &&
 				!msg.isGreeting &&
-				msg.content.length === 0
+				msg.content.trim().length === 0
 			),
 	);
 
@@ -40,7 +40,7 @@ export const ChatMessageList: React.FC = () => {
 		latestMessage !== undefined &&
 		latestMessage.role === "assistant" &&
 		!latestMessage.isGreeting &&
-		latestMessage.content.length > 0;
+		latestMessage.content.trim().length > 0;
 
 	const showTypingIndicator = isLoading && !isStreamingAssistantContent;
 

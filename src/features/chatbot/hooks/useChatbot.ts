@@ -17,7 +17,6 @@ interface ChatbotState {
 	replaceLastAssistantIfEmpty: (fallbackContent: string) => void;
 	setLoading: (loading: boolean) => void;
 	clearMessages: () => void;
-	resetConversation: () => void;
 }
 
 export const useChatbot = create<ChatbotState>((set) => ({
@@ -75,10 +74,4 @@ export const useChatbot = create<ChatbotState>((set) => ({
 	setLoading: (loading) => set({ isLoading: loading }),
 
 	clearMessages: () => set({ messages: [] }),
-
-	resetConversation: () =>
-		set({
-			messages: [createMessage("assistant", "", { isGreeting: true })],
-			isLoading: false,
-		}),
 }));
