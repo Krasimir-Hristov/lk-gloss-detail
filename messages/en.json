@@ -221,6 +221,7 @@
 			"submit": "Book Appointment",
 			"confirm": "Book Appointment",
 			"submitting": "Booking...",
+			"redirecting": "Your appointment has been saved! Redirecting to confirmation...",
 			"back": "Back",
 			"dateTaken": "This appointment has just been taken. Please choose another date.",
 			"generic": "An error occurred. Please try again."

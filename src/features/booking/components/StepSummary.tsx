@@ -2,9 +2,8 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, Phone } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import React from "react";
+import React, { useEffect } from "react";
 
 import { createBooking } from "@/actions/booking";
 import { Button } from "@/components/ui/Button";
@@ -12,6 +11,7 @@ import { CONTACT_INFO } from "@/constants/contact";
 import { SummarySections } from "@/features/booking/components/SummarySections";
 import { useBookingStore } from "@/features/booking/stores/bookingStore";
 import { fetchBookingServices, type BookingService } from "@/features/booking/types/bookingService";
+import { useRouter } from "@/i18n/routing";
 
 export const StepSummary: React.FC = () => {
 	const t = useTranslations("Booking.step4");
@@ -28,13 +28,20 @@ export const StepSummary: React.FC = () => {
 		selectedServiceIds,
 		bookingDate,
 		isSubmitting,
+		completedAppointmentId,
 		setIsSubmitting,
 		setSubmitError,
 		submitError,
 		setStep,
-		reset,
+		markCompleted,
 		prevStep,
 	} = useBookingStore();
+
+	const isLocked = isSubmitting || completedAppointmentId !== null;
+
+	useEffect(() => {
+		router.prefetch("/booking/success");
+	}, [router]);
 
 	const { data: services = [] } = useQuery<BookingService[]>({
 		queryKey: ["services"],
@@ -44,8 +51,10 @@ export const StepSummary: React.FC = () => {
 	const selectedServices = services.filter((s) => selectedServiceIds.includes(s.id));
 
 	const handleSubmit = async () => {
+		if (isSubmitting || completedAppointmentId !== null) return;
 		setIsSubmitting(true);
 		setSubmitError(null);
+		let didSucceed = false;
 
 		try {
 			const result = await createBooking({
@@ -67,16 +76,22 @@ export const StepSummary: React.FC = () => {
 				return;
 			}
 
-			// Invalidate TanStack query cache for unavailable-dates so the calendar refreshes immediately
-			await queryClient.invalidateQueries({ queryKey: ["unavailable-dates"] });
-			router.refresh();
-
-			reset();
-			router.push(`/booking/success?id=${result.appointmentId}`);
+			didSucceed = true;
+			markCompleted(result.appointmentId);
+			void queryClient.invalidateQueries({
+				queryKey: ["unavailable-dates"],
+				refetchType: "none",
+			});
+			router.replace({
+				pathname: "/booking/success",
+				query: { id: result.appointmentId },
+			});
 		} catch {
 			setSubmitError("generic");
 		} finally {
-			setIsSubmitting(false);
+			if (!didSucceed) {
+				setIsSubmitting(false);
+			}
 		}
 	};
 
@@ -90,7 +105,7 @@ export const StepSummary: React.FC = () => {
 				carDescription={carDescription}
 				selectedServices={selectedServices}
 				bookingDate={bookingDate}
-				isSubmitting={isSubmitting}
+				isSubmitting={isLocked}
 				onEditStep={setStep}
 			/>
 
@@ -147,7 +162,7 @@ export const StepSummary: React.FC = () => {
 					type="button"
 					variant="outline"
 					onClick={prevStep}
-					disabled={isSubmitting}
+					disabled={isLocked}
 					aria-label={t("back")}
 					className="font-display h-13 w-full cursor-pointer gap-2 rounded-xl border-white/12 bg-white/3 text-sm font-bold text-[#e5e2e1] transition-all hover:border-white/25 hover:bg-white/8 hover:text-white disabled:opacity-45 sm:flex-1"
 				>
@@ -157,16 +172,16 @@ export const StepSummary: React.FC = () => {
 				<Button
 					type="button"
 					onClick={handleSubmit}
-					disabled={isSubmitting}
-					aria-label={isSubmitting ? t("submitting") : t("confirm")}
+					disabled={isLocked}
+					aria-label={isLocked ? t("submitting") : t("confirm")}
 					className="group font-display h-13 w-full cursor-pointer gap-2 rounded-xl bg-linear-to-r from-[#7b2dff] via-[#9c2bff] to-[#c026ff] px-4 text-sm font-bold tracking-wide text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_14px_38px_-8px_rgba(123,45,255,0.65)] transition-all duration-300 hover:scale-[1.01] hover:shadow-[0_18px_48px_-6px_rgba(192,38,255,0.72)] hover:brightness-110 active:scale-[0.99] disabled:opacity-50 sm:flex-1 sm:gap-2.5 sm:px-6 sm:text-base"
 				>
-					{isSubmitting ? (
+					{isLocked ? (
 						<Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
 					) : (
 						<CheckCircle2 className="h-4 w-4 text-[#f3e8ff]" aria-hidden="true" />
 					)}
-					<span>{isSubmitting ? t("submitting") : t("confirm")}</span>
+					<span>{isLocked ? t("submitting") : t("confirm")}</span>
 				</Button>
 			</div>
 		</div>

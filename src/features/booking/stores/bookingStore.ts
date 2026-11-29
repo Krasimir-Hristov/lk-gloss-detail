@@ -23,6 +23,7 @@ type BookingState = BookingClientInfo &
 		step: BookingStep;
 		isSubmitting: boolean;
 		submitError: string | null;
+		completedAppointmentId: string | null;
 	};
 
 type BookingActions = {
@@ -35,6 +36,7 @@ type BookingActions = {
 	setPreselectedServices: (serviceIds: string[]) => void;
 	setIsSubmitting: (isSubmitting: boolean) => void;
 	setSubmitError: (error: string | null) => void;
+	markCompleted: (appointmentId: string) => void;
 	reset: () => void;
 };
 
@@ -50,6 +52,7 @@ const initialState: BookingState = {
 	bookingDate: "",
 	isSubmitting: false,
 	submitError: null,
+	completedAppointmentId: null,
 };
 
 export const useBookingStore = create<BookingState & BookingActions>()((set, get) => ({
@@ -111,6 +114,16 @@ export const useBookingStore = create<BookingState & BookingActions>()((set, get
 	setIsSubmitting: (isSubmitting) => set({ isSubmitting }),
 
 	setSubmitError: (submitError) => set({ submitError }),
+
+	markCompleted: (appointmentId) => {
+		const trimmedId = appointmentId.trim();
+		if (!trimmedId) return;
+		set({
+			completedAppointmentId: trimmedId,
+			isSubmitting: false,
+			submitError: null,
+		});
+	},
 
 	reset: () => set(initialState),
 }));
