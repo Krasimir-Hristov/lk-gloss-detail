@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
 
 import {
 	ChatMessageSchema,
@@ -15,55 +14,71 @@ interface ChatbotState {
 	closeDrawer: () => void;
 	addMessage: (msg: ChatMessage) => void;
 	appendToLastMessage: (content: string) => void;
+	replaceLastAssistantIfEmpty: (fallbackContent: string) => void;
 	setLoading: (loading: boolean) => void;
 	clearMessages: () => void;
+	resetConversation: () => void;
 }
 
-export const useChatbot = create<ChatbotState>()(
-	persist(
-		(set) => ({
-			isOpen: false,
-			messages: [],
-			isLoading: false,
+export const useChatbot = create<ChatbotState>((set) => ({
+	isOpen: false,
+	messages: [],
+	isLoading: false,
 
-			toggleOpen: () =>
-				set((state) => ({
-					isOpen: !state.isOpen,
-					messages:
-						state.messages.length === 0 && !state.isOpen
-							? [createMessage("assistant", "", { isGreeting: true })]
-							: state.messages,
-				})),
+	toggleOpen: () =>
+		set((state) => ({
+			isOpen: !state.isOpen,
+			messages:
+				state.messages.length === 0 && !state.isOpen
+					? [createMessage("assistant", "", { isGreeting: true })]
+					: state.messages,
+		})),
 
-			closeDrawer: () => set({ isOpen: false }),
+	closeDrawer: () => set({ isOpen: false }),
 
-			addMessage: (msg) =>
-				set((state) => ({
-					messages: [...state.messages, ChatMessageSchema.parse(msg)],
-				})),
+	addMessage: (msg) =>
+		set((state) => ({
+			messages: [...state.messages, ChatMessageSchema.parse(msg)],
+		})),
 
-			appendToLastMessage: (content: string) =>
-				set((state) => {
-					const messages = [...state.messages];
-					const last = messages[messages.length - 1];
-					if (!last) return state;
-					const updated = { ...last, content: last.content + content };
-					messages[messages.length - 1] = ChatMessageSchema.parse(updated);
-					return { messages };
-				}),
-
-			setLoading: (loading) => set({ isLoading: loading }),
-
-			clearMessages: () => set({ messages: [] }),
+	appendToLastMessage: (content: string) =>
+		set((state) => {
+			const messages = [...state.messages];
+			const last = messages[messages.length - 1];
+			if (!last) return state;
+			const updated = { ...last, content: last.content + content };
+			messages[messages.length - 1] = ChatMessageSchema.parse(updated);
+			return { messages };
 		}),
-		{
-			name: "lk_chatbot_history_v1",
-			storage: createJSONStorage(() => sessionStorage),
-			skipHydration: true,
-			partialize: (state) => ({
-				messages: state.messages,
-				isOpen: state.isOpen,
-			}),
-		},
-	),
-);
+
+	replaceLastAssistantIfEmpty: (fallbackContent: string) =>
+		set((state) => {
+			const messages = [...state.messages];
+			const last = messages[messages.length - 1];
+			if (
+				last &&
+				last.role === "assistant" &&
+				!last.isGreeting &&
+				last.content.trim().length === 0
+			) {
+				messages[messages.length - 1] = ChatMessageSchema.parse({
+					...last,
+					content: fallbackContent,
+				});
+				return { messages };
+			}
+			return {
+				messages: [...messages, createMessage("assistant", fallbackContent)],
+			};
+		}),
+
+	setLoading: (loading) => set({ isLoading: loading }),
+
+	clearMessages: () => set({ messages: [] }),
+
+	resetConversation: () =>
+		set({
+			messages: [createMessage("assistant", "", { isGreeting: true })],
+			isLoading: false,
+		}),
+}));

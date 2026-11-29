@@ -343,6 +343,7 @@
 		"typing": "Yazıyor...",
 		"openChat": "Sohbeti aç",
 		"closeChat": "Sohbeti kapat",
+		"resetChat": "Yeni sohbet",
 		"errorFallback": "Üzgünüz, bir sorun oluştu. Lütfen tekrar deneyin.",
 		"links": {
 			"services": "Hizmetler",

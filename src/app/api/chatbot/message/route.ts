@@ -2,16 +2,17 @@ import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages
 import { ChatOpenAI } from "@langchain/openai";
 import { NextResponse } from "next/server";
 import { getTranslations } from "next-intl/server";
-import { z, ZodError } from "zod";
+import { ZodError } from "zod";
 
 import { getAiModelsConfig, type AiModelsConfig } from "@/config/aiModelsConfig";
+import { ChatbotRequestSchema, MAX_CHATBOT_BODY_BYTES } from "@/features/chatbot/schemas/chatbot";
 import {
 	getPublicServices,
 	type PublicService,
 } from "@/features/services/actions/getPublicServices";
-import { AppLocaleSchema, DEFAULT_LOCALE } from "@/i18n/locales";
 import {
 	buildChatbotSystemPrompt,
+	buildKnowledgeSearchQuery,
 	loadKnowledgeChunks,
 	type ChatbotLinkLabels,
 } from "@/lib/chatbot/promptBuilder";
@@ -25,22 +26,6 @@ import type { NextRequest } from "next/server";
 
 export const maxDuration = 60;
 
-const MAX_CHATBOT_BODY_BYTES = 32 * 1024;
-
-const ChatbotRequestSchema = z.object({
-	message: z.string().trim().min(1, "Message is required").max(2000, "Message too long"),
-	locale: AppLocaleSchema.default(DEFAULT_LOCALE),
-	history: z
-		.array(
-			z.object({
-				role: z.enum(["user", "assistant"]),
-				content: z.string().max(4000),
-			}),
-		)
-		.max(20)
-		.default([]),
-});
-
 const createChatbotModel = (modelName: string, config: AiModelsConfig) =>
 	new ChatOpenAI({
 		apiKey: process.env.OPENROUTER_API_KEY,
@@ -48,6 +33,7 @@ const createChatbotModel = (modelName: string, config: AiModelsConfig) =>
 		streaming: true,
 		temperature: config.chatbot.temperature,
 		timeout: config.chatbot.timeoutMs,
+		...(config.chatbot.maxTokens !== undefined ? { maxTokens: config.chatbot.maxTokens } : {}),
 		configuration: {
 			baseURL: config.openRouterBaseUrl,
 		},
@@ -114,14 +100,14 @@ export async function POST(request: NextRequest): Promise<Response> {
 		const parsed = ChatbotRequestSchema.parse(rawBody);
 		const { message, locale, history } = parsed;
 
-		const combinedSearchText = [...history.slice(-3).map((h) => h.content), message].join(" ");
+		const searchQuery = buildKnowledgeSearchQuery(message, history);
 
 		const [services, knowledgeChunks, tLinks] = await Promise.all([
 			getPublicServices().catch((err: unknown) => {
 				console.error("[chatbot] Failed to load public services:", err);
 				return [] as PublicService[];
 			}),
-			loadKnowledgeChunks(combinedSearchText).catch((err: unknown) => {
+			loadKnowledgeChunks(searchQuery).catch((err: unknown) => {
 				console.error("[chatbot] Failed to load knowledge chunks:", err);
 				return [] as string[];
 			}),
@@ -149,7 +135,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 		return new Response(stream, {
 			headers: {
 				"Content-Type": "text/event-stream",
-				"Cache-Control": "no-cache",
+				"Cache-Control": "no-store, no-cache, must-revalidate",
 				Connection: "keep-alive",
 				"X-Content-Type-Options": "nosniff",
 			},

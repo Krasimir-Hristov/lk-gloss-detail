@@ -343,6 +343,7 @@
 		"typing": "Schreibt...",
 		"openChat": "Chat öffnen",
 		"closeChat": "Chat schließen",
+		"resetChat": "Neuer Chat",
 		"errorFallback": "Entschuldigung, etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
 		"links": {
 			"services": "Dienstleistungen",

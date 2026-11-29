@@ -42,10 +42,11 @@ describe("getAiModelsConfig", () => {
 			temperature: 0.7,
 		});
 		expect(config.chatbot).toEqual({
-			primaryModel: "google/gemini-2.5-flash-lite",
-			fallbackModel: "google/gemini-2.5-flash",
+			primaryModel: "google/gemini-2.5-flash",
+			fallbackModel: "openai/gpt-4o-mini",
 			timeoutMs: 25_000,
-			temperature: 0.2,
+			temperature: 0.45,
+			maxTokens: 600,
 		});
 		expect(config.adminTranslation).toEqual({
 			primaryModel: "google/gemini-2.5-flash-lite",
@@ -63,7 +64,8 @@ describe("getAiModelsConfig", () => {
 		process.env.OPENROUTER_VISION_FALLBACK_MODEL = " google/gemini-2.5-flash ";
 		process.env.OPENROUTER_SUMMARY_MODEL = " anthropic/claude-3.5-sonnet ";
 		process.env.OPENROUTER_SUMMARY_FALLBACK_MODEL = " openai/gpt-4o-mini ";
-		process.env.OPENROUTER_CHATBOT_MODEL = " google/gemini-2.5-flash ";
+		process.env.OPENROUTER_CHATBOT_MODEL = " openai/gpt-4o ";
+		process.env.OPENROUTER_CHATBOT_FALLBACK_MODEL = " anthropic/claude-3.5-haiku ";
 		process.env.OPENROUTER_TRANSLATION_MODEL = " openai/gpt-4o-mini ";
 		const config = getAiModelsConfig();
 		expect(config).toMatchObject({
@@ -76,7 +78,10 @@ describe("getAiModelsConfig", () => {
 				primaryModel: "anthropic/claude-3.5-sonnet",
 				fallbackModel: "openai/gpt-4o-mini",
 			},
-			chatbot: { primaryModel: "google/gemini-2.5-flash" },
+			chatbot: {
+				primaryModel: "openai/gpt-4o",
+				fallbackModel: "anthropic/claude-3.5-haiku",
+			},
 			adminTranslation: { primaryModel: "openai/gpt-4o-mini" },
 		});
 	});
