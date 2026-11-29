@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion } from "framer-motion";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useForm } from "react-hook-form";
@@ -18,6 +17,7 @@ import {
 	type AuthErrorType,
 	type LoginFormValues,
 } from "@/features/admin/schemas/authSchema";
+import { useRouter } from "@/i18n/routing";
 
 const AdminLoginPage: React.FC = () => {
 	const t = useTranslations("Admin");
@@ -41,12 +41,14 @@ const AdminLoginPage: React.FC = () => {
 	const onSubmit = async (values: LoginFormValues) => {
 		setIsSubmitting(true);
 		setServerError(null);
+		let didSucceed = false;
 
 		try {
 			const result = await loginAdmin(values);
 
 			if (result.success) {
-				router.push("/admin");
+				didSucceed = true;
+				router.replace("/admin");
 				router.refresh();
 			} else {
 				setServerError(result.error);
@@ -55,7 +57,9 @@ const AdminLoginPage: React.FC = () => {
 			console.error("[login/submit] Unexpected login error:", error);
 			setServerError("server_error");
 		} finally {
-			setIsSubmitting(false);
+			if (!didSucceed) {
+				setIsSubmitting(false);
+			}
 		}
 	};
 

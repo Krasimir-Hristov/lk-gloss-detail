@@ -221,6 +221,7 @@
 			"submit": "Termin verbindlich buchen",
 			"confirm": "Termin verbindlich buchen",
 			"submitting": "Wird gebucht...",
+			"redirecting": "Ihr Termin wurde gespeichert! Weiterleitung zur Bestätigung...",
 			"back": "Zurück",
 			"dateTaken": "Dieser Termin wurde leider gerade vergeben. Bitte wählen Sie ein anderes Datum.",
 			"generic": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut."

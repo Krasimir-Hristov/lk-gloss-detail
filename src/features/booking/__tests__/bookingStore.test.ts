@@ -15,6 +15,7 @@ describe("useBookingStore", () => {
 		expect(state.bookingDate).toBe("");
 		expect(state.isSubmitting).toBe(false);
 		expect(state.submitError).toBeNull();
+		expect(state.completedAppointmentId).toBeNull();
 	});
 
 	it("manages step transitions between 1 and 4", () => {
@@ -82,12 +83,42 @@ describe("useBookingStore", () => {
 		expect(useBookingStore.getState().bookingDate).toBe("2026-08-20");
 	});
 
+	it("marks booking as completed without resetting step or client fields", () => {
+		useBookingStore.getState().setClientInfo({
+			firstName: "Alex",
+			lastName: "Morgan",
+			email: "alex@example.com",
+			phone: "+491601234567",
+			carDescription: "Porsche 911",
+			gdprAccepted: true,
+		});
+		useBookingStore.getState().setStep(4);
+		useBookingStore.getState().setIsSubmitting(true);
+		useBookingStore.getState().setSubmitError("generic");
+
+		useBookingStore.getState().markCompleted("  appt-123  ");
+
+		const state = useBookingStore.getState();
+		expect(state.completedAppointmentId).toBe("appt-123");
+		expect(state.isSubmitting).toBe(false);
+		expect(state.submitError).toBeNull();
+		expect(state.step).toBe(4);
+		expect(state.firstName).toBe("Alex");
+	});
+
+	it("ignores empty or whitespace appointment IDs in markCompleted", () => {
+		useBookingStore.getState().markCompleted("   ");
+		expect(useBookingStore.getState().completedAppointmentId).toBeNull();
+	});
+
 	it("resets store to initial state", () => {
 		useBookingStore.getState().setStep(3);
 		useBookingStore.getState().setSubmitError("Failed");
+		useBookingStore.getState().markCompleted("appt-999");
 		useBookingStore.getState().reset();
 
 		expect(useBookingStore.getState().step).toBe(1);
 		expect(useBookingStore.getState().submitError).toBeNull();
+		expect(useBookingStore.getState().completedAppointmentId).toBeNull();
 	});
 });

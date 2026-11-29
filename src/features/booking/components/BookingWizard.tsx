@@ -1,7 +1,14 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { CalendarDays, ShieldCheck, Sparkles, UserCheck } from "lucide-react";
+import {
+	CalendarDays,
+	CheckCircle2,
+	Loader2,
+	ShieldCheck,
+	Sparkles,
+	UserCheck,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import React, { Suspense, useEffect, useRef } from "react";
@@ -45,9 +52,21 @@ const BookingWizardSkeleton: React.FC = () => {
 const BookingWizardContent: React.FC = () => {
 	const t = useTranslations("Booking");
 	const searchParams = useSearchParams();
-	const { step, setStep, setPreselectedServices } = useBookingStore();
+	const { step, isSubmitting, completedAppointmentId, setStep, setPreselectedServices } =
+		useBookingStore();
 	const stageRef = useRef<HTMLDivElement>(null);
 	const isFirstRender = useRef(true);
+
+	useEffect(() => {
+		if (useBookingStore.getState().completedAppointmentId !== null) {
+			useBookingStore.getState().reset();
+		}
+		return () => {
+			if (useBookingStore.getState().completedAppointmentId !== null) {
+				useBookingStore.getState().reset();
+			}
+		};
+	}, []);
 
 	useEffect(() => {
 		const servicesParam = searchParams.get("services");
@@ -78,6 +97,7 @@ const BookingWizardContent: React.FC = () => {
 
 	const activeMeta = STEP_META[step];
 	const ActiveStepIcon = activeMeta.icon;
+	const isLocked = isSubmitting || completedAppointmentId !== null;
 
 	return (
 		<div data-testid="booking-wizard" className="relative mx-auto w-full max-w-7xl px-4 md:px-12">
@@ -107,7 +127,7 @@ const BookingWizardContent: React.FC = () => {
 			<div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-12 xl:gap-9">
 				{/* Left Main Stage: Progress Rail + Active Step Obsidian Card */}
 				<div ref={stageRef} className="min-w-0 lg:col-span-7">
-					<BookingProgress currentStep={step} onStepSelect={setStep} />
+					<BookingProgress currentStep={step} onStepSelect={isLocked ? undefined : setStep} />
 
 					<div className="obsidian-card relative overflow-hidden rounded-3xl p-4 sm:p-7 md:p-8">
 						{/* Specular Top Hairline & Ambient Corner Aura */}
@@ -138,15 +158,51 @@ const BookingWizardContent: React.FC = () => {
 						{/* Animated Step Viewport */}
 						<div className="relative">
 							<AnimatePresence mode="wait">
-								<motion.div
-									key={step}
-									initial={{ opacity: 0, y: 12 }}
-									animate={{ opacity: 1, y: 0 }}
-									exit={{ opacity: 0, y: -10 }}
-									transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-								>
-									{stepComponents[step]}
-								</motion.div>
+								{completedAppointmentId !== null ? (
+									<motion.div
+										key="completed"
+										role="status"
+										aria-live="polite"
+										initial={{ opacity: 0, scale: 0.96, y: 8 }}
+										animate={{ opacity: 1, scale: 1, y: 0 }}
+										exit={{ opacity: 0, y: -10 }}
+										transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+										className="flex flex-col items-center justify-center px-4 py-10 text-center sm:py-14"
+									>
+										<div className="relative mx-auto mb-6 flex h-20 w-20 items-center justify-center">
+											<div className="pointer-events-none absolute inset-0 rounded-2xl bg-linear-to-br from-[#7b2dff]/45 to-emerald-400/35 blur-xl" />
+											<div className="relative flex h-20 w-20 items-center justify-center rounded-2xl border border-[#a855f7]/45 bg-linear-to-br from-[#7b2dff]/25 via-[#13111f] to-emerald-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]">
+												<CheckCircle2 className="h-10 w-10 text-emerald-300" aria-hidden="true" />
+											</div>
+										</div>
+
+										<div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1">
+											<Sparkles className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+											<span className="font-mono text-[11px] font-semibold tracking-[0.16em] text-emerald-200 uppercase">
+												{t("success.badge")}
+											</span>
+										</div>
+
+										<h3 className="font-display text-xl font-extrabold text-white sm:text-2xl">
+											{t("success.title")}
+										</h3>
+
+										<div className="mt-4 inline-flex items-center gap-2.5 text-sm text-[#cfc9de]">
+											<Loader2 className="h-4 w-4 animate-spin text-[#d8b4fe]" aria-hidden="true" />
+											<span>{t("step4.redirecting")}</span>
+										</div>
+									</motion.div>
+								) : (
+									<motion.div
+										key={step}
+										initial={{ opacity: 0, y: 12 }}
+										animate={{ opacity: 1, y: 0 }}
+										exit={{ opacity: 0, y: -10 }}
+										transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+									>
+										{stepComponents[step]}
+									</motion.div>
+								)}
 							</AnimatePresence>
 						</div>
 					</div>

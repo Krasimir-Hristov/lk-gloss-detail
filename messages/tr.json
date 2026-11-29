@@ -221,6 +221,7 @@
 			"submit": "Randevuyu Onayla",
 			"confirm": "Randevuyu Onayla",
 			"submitting": "Randevu oluşturuluyor...",
+			"redirecting": "Randevunuz kaydedildi! Onay sayfasına yönlendiriliyorsunuz...",
 			"back": "Geri",
 			"dateTaken": "Bu tarih maalesef az önce rezerve edildi. Lütfen başka bir tarih seçin.",
 			"generic": "Bir hata oluştu. Lütfen tekrar deneyin."

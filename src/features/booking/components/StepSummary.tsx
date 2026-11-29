@@ -2,9 +2,8 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Loader2, Phone } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import React from "react";
+import React, { useEffect } from "react";
 
 import { createBooking } from "@/actions/booking";
 import { Button } from "@/components/ui/Button";
@@ -12,6 +11,7 @@ import { CONTACT_INFO } from "@/constants/contact";
 import { SummarySections } from "@/features/booking/components/SummarySections";
 import { useBookingStore } from "@/features/booking/stores/bookingStore";
 import { fetchBookingServices, type BookingService } from "@/features/booking/types/bookingService";
+import { useRouter } from "@/i18n/routing";
 
 export const StepSummary: React.FC = () => {
 	const t = useTranslations("Booking.step4");
@@ -32,9 +32,13 @@ export const StepSummary: React.FC = () => {
 		setSubmitError,
 		submitError,
 		setStep,
-		reset,
+		markCompleted,
 		prevStep,
 	} = useBookingStore();
+
+	useEffect(() => {
+		router.prefetch("/booking/success");
+	}, [router]);
 
 	const { data: services = [] } = useQuery<BookingService[]>({
 		queryKey: ["services"],
@@ -46,6 +50,7 @@ export const StepSummary: React.FC = () => {
 	const handleSubmit = async () => {
 		setIsSubmitting(true);
 		setSubmitError(null);
+		let didSucceed = false;
 
 		try {
 			const result = await createBooking({
@@ -67,16 +72,22 @@ export const StepSummary: React.FC = () => {
 				return;
 			}
 
-			// Invalidate TanStack query cache for unavailable-dates so the calendar refreshes immediately
-			await queryClient.invalidateQueries({ queryKey: ["unavailable-dates"] });
-			router.refresh();
-
-			reset();
-			router.push(`/booking/success?id=${result.appointmentId}`);
+			didSucceed = true;
+			markCompleted(result.appointmentId);
+			void queryClient.invalidateQueries({
+				queryKey: ["unavailable-dates"],
+				refetchType: "none",
+			});
+			router.replace({
+				pathname: "/booking/success",
+				query: { id: result.appointmentId },
+			});
 		} catch {
 			setSubmitError("generic");
 		} finally {
-			setIsSubmitting(false);
+			if (!didSucceed) {
+				setIsSubmitting(false);
+			}
 		}
 	};
 
