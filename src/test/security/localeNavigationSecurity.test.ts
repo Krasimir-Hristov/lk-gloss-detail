@@ -27,8 +27,8 @@ const walkNonTestSourceFiles = (dir: string, collected: string[] = []): string[]
 	return collected;
 };
 
-const parseTsx = (source: string, fileName = "fixture.tsx"): ts.SourceFile =>
-	ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const parseSourceFile = (source: string, fileName = "fixture.tsx"): ts.SourceFile =>
+	ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
 
 const collectRouterImports = (sf: ts.SourceFile) => {
 	const nextNamedHooks = new Set<string>();
@@ -134,7 +134,7 @@ const bindNextRouterDecl = (decl: ts.VariableDeclaration, scope: LexicalScope): 
 };
 
 const findNextNavHardcodedAbsoluteCalls = (source: string, fileName = "fixture.tsx"): string[] => {
-	const sf = parseTsx(source, fileName);
+	const sf = parseSourceFile(source, fileName);
 	const { nextNamedHooks, nextNamespaces } = collectRouterImports(sf);
 	if (nextNamedHooks.size === 0 && nextNamespaces.size === 0) return [];
 
@@ -193,7 +193,7 @@ const findNextNavHardcodedAbsoluteCalls = (source: string, fileName = "fixture.t
 };
 
 const findFunctionBodyText = (source: string, fnName: string): string | null => {
-	const sf = parseTsx(source);
+	const sf = parseSourceFile(source);
 	let bodyText: string | null = null;
 	const walk = (node: ts.Node): void => {
 		if (bodyText !== null) return;
@@ -267,29 +267,31 @@ describe("Phase F Locale-Preserving Client Navigation Security", () => {
 		expect(violations).toEqual([]);
 	});
 
-	it("enforces StepSummary.tsx uses @/i18n/routing useRouter, markCompleted, and completedAppointmentId guards", () => {
-		const relPath = "src/features/booking/components/StepSummary.tsx";
-		const content = fs.readFileSync(path.join(ROOT_DIR, relPath), "utf8");
-		const imports = collectRouterImports(parseTsx(content, relPath));
-
-		expect(imports.localizedHooks.has("useRouter")).toBe(true);
-		expect(imports.nextNamedHooks.size).toBe(0);
-		expect(imports.nextNamespaces.size).toBe(0);
-
-		const handleSubmitBody = findFunctionBodyText(content, "handleSubmit");
-		expect(handleSubmitBody).not.toBeNull();
-		expect(handleSubmitBody ?? "").toMatch(/\bcompletedAppointmentId\s*!==\s*null\b/);
-		expect(handleSubmitBody ?? "").toMatch(/\bmarkCompleted\s*\(/);
-		expect(handleSubmitBody ?? "").not.toMatch(/\breset\s*\(/);
+	it("parses .ts files without TSX mode so <Type> assertions do not mask raw router calls", () => {
+		const tsSource = `import { useRouter } from "next/navigation";
+			export const go = (x: unknown) => { const s = <string>x; useRouter().push("/ts-leak"); return s; };`;
+		expect(findNextNavHardcodedAbsoluteCalls(tsSource, "sample.ts")).toEqual([
+			'useRouter().push("/ts-leak")',
+		]);
 	});
 
-	it("enforces admin login page uses locale-aware @/i18n/routing useRouter instead of next/navigation", () => {
-		const relPath = "src/app/[locale]/admin/login/page.tsx";
+	it.each([
+		"src/features/booking/components/StepSummary.tsx",
+		"src/app/[locale]/admin/login/page.tsx",
+	])("enforces %s uses @/i18n/routing useRouter instead of next/navigation", (relPath) => {
 		const content = fs.readFileSync(path.join(ROOT_DIR, relPath), "utf8");
-		const imports = collectRouterImports(parseTsx(content, relPath));
+		const imports = collectRouterImports(parseSourceFile(content, relPath));
 
 		expect(imports.localizedHooks.has("useRouter")).toBe(true);
 		expect(imports.nextNamedHooks.size).toBe(0);
 		expect(imports.nextNamespaces.size).toBe(0);
+
+		if (relPath.endsWith("StepSummary.tsx")) {
+			const handleSubmitBody = findFunctionBodyText(content, "handleSubmit");
+			expect(handleSubmitBody).not.toBeNull();
+			expect(handleSubmitBody ?? "").toMatch(/\bcompletedAppointmentId\s*!==\s*null\b/);
+			expect(handleSubmitBody ?? "").toMatch(/\bmarkCompleted\s*\(/);
+			expect(handleSubmitBody ?? "").not.toMatch(/\breset\s*\(/);
+		}
 	});
 });

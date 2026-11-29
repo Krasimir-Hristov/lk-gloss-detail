@@ -47,6 +47,7 @@ description: Compact curated lessons learned from CodeRabbit PR reviews and secu
 - **[Streaming Empty Detection]** Отчитай стриймван текст като валиден само при `accumulated.trim().length > 0` (без да trim-ваш отделните чанкове) _(избягва празни балончета от whitespace-only потоци, пазейки форматирането)_.
 - **[Locale-Aware Client Routing]** За навигация в `src/` ползвай само `useRouter` от `@/i18n/routing` (никога `next/navigation` за `.push`/`.replace` към вътрешни пътища) _(предотвратява 307 redirect към `defaultLocale`)_.
 - **[Animated Exit Control Locks]** При `AnimatePresence` и преход към успех блокирай контролите и submit handler-а чрез `isSubmitting || completedId !== null`, не само `isSubmitting` _(спира повторно изпращане по време на exit анимацията)_.
+- **[TS AST ScriptKind Inference]** При `ts.createSourceFile(fileName, source, ...)` за смесени `.ts`/`.tsx` файлове не форсирай `ScriptKind.TSX` _(иначе `<T>` type assertions в `.ts` маскират следващите AST възли)_.
 
 ### Multi-Agent & Worktrees
 
