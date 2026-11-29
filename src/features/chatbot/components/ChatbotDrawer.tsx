@@ -1,26 +1,36 @@
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Bot, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRef, useEffect, useCallback } from "react";
-import { z } from "zod";
+import { useCallback, useEffect, useRef } from "react";
 
 import { ChatInput } from "@/features/chatbot/components/ChatInput";
 import { ChatMessageList } from "@/features/chatbot/components/ChatMessageList";
 import { useChatbot } from "@/features/chatbot/hooks/useChatbot";
-import { createMessage } from "@/features/chatbot/schemas/chatbot";
+import {
+	ChatbotSseChunkSchema,
+	MAX_CHATBOT_HISTORY_CONTENT_LENGTH,
+	MAX_CHATBOT_HISTORY_ITEMS,
+	createMessage,
+} from "@/features/chatbot/schemas/chatbot";
 
-const SSEChunkSchema = z.object({
-	content: z.string().optional(),
-	error: z.string().optional(),
-});
+interface ChatbotDrawerProps {
+	onEscapeClose?: () => void;
+}
 
-export const ChatbotDrawer = () => {
+export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({ onEscapeClose }) => {
 	const t = useTranslations("Chatbot");
 	const locale = useLocale();
-	const { isOpen, closeDrawer, addMessage, appendToLastMessage, isLoading, setLoading, messages } =
-		useChatbot();
+	const {
+		isOpen,
+		closeDrawer,
+		addMessage,
+		appendToLastMessage,
+		replaceLastAssistantIfEmpty,
+		isLoading,
+		setLoading,
+	} = useChatbot();
 	const abortRef = useRef<AbortController | null>(null);
 
 	const cancelRequest = useCallback(() => {
@@ -36,24 +46,42 @@ export const ChatbotDrawer = () => {
 		};
 	}, [cancelRequest]);
 
-	const handleSend = async (content: string) => {
-		addMessage(createMessage("user", content));
-		setLoading(true);
+	useEffect(() => {
+		if (!isOpen) return;
 
-		// Build conversation history (last 6 messages, excluding the current one)
-		const history = messages
-			.filter((m) => !m.isGreeting)
-			.slice(-6)
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			closeDrawer();
+			onEscapeClose?.();
+		};
+
+		window.addEventListener("keydown", handleKeyDown);
+		return () => {
+			window.removeEventListener("keydown", handleKeyDown);
+		};
+	}, [isOpen, closeDrawer, onEscapeClose]);
+
+	const handleSend = async (content: string) => {
+		const history = useChatbot
+			.getState()
+			.messages.filter((m) => !m.isGreeting && m.content.trim().length > 0)
+			.slice(-MAX_CHATBOT_HISTORY_ITEMS)
 			.map((m) => ({
 				role: m.role,
-				content: m.content,
+				content: m.content.trim().slice(0, MAX_CHATBOT_HISTORY_CONTENT_LENGTH),
 			}));
+
+		addMessage(createMessage("user", content));
+		setLoading(true);
 
 		// Cancel any in-flight request before starting a new one
 		cancelRequest();
 
 		const controller = new AbortController();
 		abortRef.current = controller;
+		const isRequestStale = () => controller.signal.aborted || abortRef.current !== controller;
+
+		let accumulatedContent = "";
 
 		try {
 			const response = await fetch("/api/chatbot/message", {
@@ -67,9 +95,19 @@ export const ChatbotDrawer = () => {
 				signal: controller.signal,
 			});
 
+			if (isRequestStale()) return;
+
 			if (!response.ok) {
-				const err = await response.json().catch(() => ({ error: "Request failed" }));
-				throw new Error(err.error ?? `HTTP ${response.status}`);
+				const err: unknown = await response.json().catch(() => ({ error: "Request failed" }));
+				if (isRequestStale()) return;
+				const errorMessage =
+					typeof err === "object" &&
+					err !== null &&
+					"error" in err &&
+					typeof (err as { error: unknown }).error === "string"
+						? (err as { error: string }).error
+						: `HTTP ${response.status}`;
+				throw new Error(errorMessage);
 			}
 
 			// Add an empty assistant message that we'll stream into
@@ -81,8 +119,32 @@ export const ChatbotDrawer = () => {
 			const decoder = new TextDecoder();
 			let buffer = "";
 
+			const processLine = (line: string) => {
+				if (isRequestStale()) return;
+				const trimmed = line.trim();
+				if (!trimmed || !trimmed.startsWith("data: ")) return;
+
+				const dataStr = trimmed.slice(6);
+				if (dataStr === "[DONE]") return;
+
+				try {
+					const raw: unknown = JSON.parse(dataStr);
+					const parsed = ChatbotSseChunkSchema.parse(raw);
+					if (parsed.content) {
+						accumulatedContent += parsed.content;
+						appendToLastMessage(parsed.content);
+					}
+					if (parsed.error) {
+						console.error("[chatbot] Stream error:", parsed.error);
+					}
+				} catch {
+					// Skip unparseable or invalid lines
+				}
+			};
+
 			while (true) {
 				const { done, value } = await reader.read();
+				if (isRequestStale()) return;
 				if (done) break;
 
 				buffer += decoder.decode(value, { stream: true });
@@ -90,34 +152,26 @@ export const ChatbotDrawer = () => {
 				buffer = lines.pop() ?? "";
 
 				for (const line of lines) {
-					const trimmed = line.trim();
-					if (!trimmed || !trimmed.startsWith("data: ")) continue;
-
-					const dataStr = trimmed.slice(6);
-					if (dataStr === "[DONE]") continue;
-
-					try {
-						const raw = JSON.parse(dataStr);
-						const parsed = SSEChunkSchema.parse(raw);
-						if (parsed.content) {
-							appendToLastMessage(parsed.content);
-						}
-						if (parsed.error) {
-							console.error("[chatbot] Stream error:", parsed.error);
-						}
-					} catch {
-						// Skip unparseable or invalid lines
-					}
+					processLine(line);
 				}
 			}
+
+			buffer += decoder.decode();
+			if (buffer.trim()) {
+				processLine(buffer);
+			}
+
+			if (isRequestStale()) return;
+			if (accumulatedContent.trim().length === 0) {
+				replaceLastAssistantIfEmpty(t("errorFallback"));
+			}
 		} catch (err) {
-			if ((err as Error).name === "AbortError") return;
+			if (isRequestStale() || (err instanceof Error && err.name === "AbortError")) return;
 			console.error("[chatbot] Send failed:", err);
-			addMessage(createMessage("assistant", t("errorFallback")));
+			replaceLastAssistantIfEmpty(t("errorFallback"));
 		} finally {
-			setLoading(false);
-			// Only clear the ref if it still belongs to this request
 			if (abortRef.current === controller) {
+				setLoading(false);
 				abortRef.current = null;
 			}
 		}

@@ -7,7 +7,7 @@ import { ChatMessageBubble } from "@/features/chatbot/components/ChatMessageBubb
 import { ChatTypingIndicator } from "@/features/chatbot/components/ChatTypingIndicator";
 import { useChatbot } from "@/features/chatbot/hooks/useChatbot";
 
-export const ChatMessageList = () => {
+export const ChatMessageList: React.FC = () => {
 	const t = useTranslations("Chatbot");
 	const messages = useChatbot((s) => s.messages);
 	const isLoading = useChatbot((s) => s.isLoading);
@@ -24,13 +24,33 @@ export const ChatMessageList = () => {
 		return msg;
 	});
 
+	const visibleMessages = displayMessages.filter(
+		(msg, idx) =>
+			!(
+				isLoading &&
+				idx === displayMessages.length - 1 &&
+				msg.role === "assistant" &&
+				!msg.isGreeting &&
+				msg.content.trim().length === 0
+			),
+	);
+
+	const latestMessage = displayMessages[displayMessages.length - 1];
+	const isStreamingAssistantContent =
+		latestMessage !== undefined &&
+		latestMessage.role === "assistant" &&
+		!latestMessage.isGreeting &&
+		latestMessage.content.trim().length > 0;
+
+	const showTypingIndicator = isLoading && !isStreamingAssistantContent;
+
 	return (
 		<div className="flex-1 overflow-y-auto px-4 py-4">
 			<div className="flex flex-col gap-4" role="log" aria-live="polite">
-				{displayMessages.map((msg) => (
+				{visibleMessages.map((msg) => (
 					<ChatMessageBubble key={msg.id} message={msg} />
 				))}
-				{isLoading ? <ChatTypingIndicator /> : null}
+				{showTypingIndicator ? <ChatTypingIndicator /> : null}
 				<div ref={bottomRef} />
 			</div>
 		</div>

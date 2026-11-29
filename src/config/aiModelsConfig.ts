@@ -3,6 +3,7 @@ export interface AiModelRouteConfig {
 	readonly fallbackModel: string;
 	readonly timeoutMs: number;
 	readonly temperature: number;
+	readonly maxTokens?: number;
 }
 
 export interface AiModelsConfig {
@@ -41,16 +42,14 @@ export const getAiModelsConfig = (): AiModelsConfig => ({
 		temperature: 0.7,
 	},
 	chatbot: {
-		primaryModel: readEnvOrDefault(
-			process.env.OPENROUTER_CHATBOT_MODEL,
-			"google/gemini-2.5-flash-lite",
-		),
+		primaryModel: readEnvOrDefault(process.env.OPENROUTER_CHATBOT_MODEL, "google/gemini-2.5-flash"),
 		fallbackModel: readEnvOrDefault(
 			process.env.OPENROUTER_CHATBOT_FALLBACK_MODEL,
-			"google/gemini-2.5-flash",
+			"openai/gpt-4o-mini",
 		),
 		timeoutMs: 25_000,
-		temperature: 0.2,
+		temperature: 0.45,
+		maxTokens: 600,
 	},
 	adminTranslation: {
 		primaryModel: readEnvOrDefault(
