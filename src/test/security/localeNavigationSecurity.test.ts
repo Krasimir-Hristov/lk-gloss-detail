@@ -1,31 +1,25 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const ROOT_DIR = process.cwd();
 const SRC_DIR = path.join(ROOT_DIR, "src");
 const SKIP_DIRS = new Set(["node_modules", ".next", "__tests__", "test"]);
 
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-const stripComments = (source: string): string =>
-	source.replace(
-		/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g,
-		(_match, literal: string | undefined) => (literal !== undefined ? literal : ""),
-	);
+type RouterBindingKind = "next-router" | "next-nav-fn" | "other";
+type LexicalScope = Map<string, RouterBindingKind>;
 
 const walkNonTestSourceFiles = (dir: string, collected: string[] = []): string[] => {
 	if (!fs.existsSync(dir)) return collected;
 	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
 		if (SKIP_DIRS.has(entry.name)) continue;
 		const fullPath = path.join(dir, entry.name);
-		if (entry.isDirectory()) {
-			walkNonTestSourceFiles(fullPath, collected);
-		} else if (
+		if (entry.isDirectory()) walkNonTestSourceFiles(fullPath, collected);
+		else if (
 			/\.(ts|tsx)$/.test(entry.name) &&
-			!/\.d\.ts$/.test(entry.name) &&
-			!/\.(test|spec)\.(ts|tsx)$/.test(entry.name)
+			!/(\.d\.ts|\.(test|spec)\.(ts|tsx))$/.test(entry.name)
 		) {
 			collected.push(fullPath);
 		}
@@ -33,243 +27,258 @@ const walkNonTestSourceFiles = (dir: string, collected: string[] = []): string[]
 	return collected;
 };
 
-const findNamedImportLocals = (
-	cleanSource: string,
-	modulePath: string,
-	exportedName: string,
-): string[] => {
-	const locals: string[] = [];
-	const namedImportPattern = new RegExp(
-		`\\bimport\\s+(?!type\\b)\\{([^}]*)\\}\\s+from\\s+["']${escapeRegex(modulePath)}["']`,
-		"g",
-	);
+const parseTsx = (source: string, fileName = "fixture.tsx"): ts.SourceFile =>
+	ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
-	let match = namedImportPattern.exec(cleanSource);
-	while (match !== null) {
-		const specifiers = (match[1] ?? "").split(",");
-		for (const rawSpec of specifiers) {
-			const spec = rawSpec.trim();
-			if (!spec || spec.startsWith("type ")) continue;
-			const parts = spec.split(/\s+as\s+/);
-			const imported = parts[0]?.trim();
-			const local = (parts[1] ?? parts[0])?.trim();
-			if (imported === exportedName && local) {
-				locals.push(local);
+const collectRouterImports = (sf: ts.SourceFile) => {
+	const nextNamedHooks = new Set<string>();
+	const nextNamespaces = new Set<string>();
+	const localizedHooks = new Set<string>();
+
+	for (const stmt of sf.statements) {
+		if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+		const mod = stmt.moduleSpecifier.text;
+		const clause = stmt.importClause;
+		if (!clause || clause.isTypeOnly || !clause.namedBindings) continue;
+
+		if (ts.isNamedImports(clause.namedBindings)) {
+			for (const spec of clause.namedBindings.elements) {
+				if (spec.isTypeOnly) continue;
+				const imported = (spec.propertyName ?? spec.name).text;
+				if (imported !== "useRouter") continue;
+				if (mod === "next/navigation") nextNamedHooks.add(spec.name.text);
+				if (mod === "@/i18n/routing") localizedHooks.add(spec.name.text);
 			}
+		} else if (ts.isNamespaceImport(clause.namedBindings) && mod === "next/navigation") {
+			nextNamespaces.add(clause.namedBindings.name.text);
 		}
-		match = namedImportPattern.exec(cleanSource);
 	}
-
-	return locals;
+	return { nextNamedHooks, nextNamespaces, localizedHooks };
 };
 
-const findNamespaceImports = (cleanSource: string, modulePath: string): string[] => {
-	const namespaces: string[] = [];
-	const nsPattern = new RegExp(
-		`\\bimport\\s+\\*\\s+as\\s+([A-Za-z_$][\\w$]*)\\s+from\\s+["']${escapeRegex(modulePath)}["']`,
-		"g",
+const isCallToNextRouterHook = (
+	expr: ts.Expression,
+	nextNamedHooks: Set<string>,
+	nextNamespaces: Set<string>,
+): boolean => {
+	if (!ts.isCallExpression(expr)) return false;
+	const callee = expr.expression;
+	if (ts.isIdentifier(callee)) return nextNamedHooks.has(callee.text);
+	return (
+		ts.isPropertyAccessExpression(callee) &&
+		ts.isIdentifier(callee.expression) &&
+		callee.name.text === "useRouter" &&
+		nextNamespaces.has(callee.expression.text)
 	);
-	let match = nsPattern.exec(cleanSource);
-	while (match !== null) {
-		if (match[1]) namespaces.push(match[1]);
-		match = nsPattern.exec(cleanSource);
-	}
-	return namespaces;
 };
 
-const findNextNavHardcodedAbsoluteCalls = (source: string): string[] => {
-	const clean = stripComments(source);
-	const hookExprs: string[] = [
-		...findNamedImportLocals(clean, "next/navigation", "useRouter").map(
-			(local) => `\\b${escapeRegex(local)}`,
-		),
-		...findNamespaceImports(clean, "next/navigation").map(
-			(ns) => `\\b${escapeRegex(ns)}\\s*\\.\\s*useRouter`,
-		),
-	];
+const isHardcodedAbsolutePathArg = (arg: ts.Expression | undefined): boolean => {
+	if (!arg) return false;
+	if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))
+		return arg.text.startsWith("/");
+	return ts.isTemplateExpression(arg) && arg.head.text.startsWith("/");
+};
 
-	if (hookExprs.length === 0) return [];
+const bindPatternNames = (
+	pattern: ts.BindingName,
+	scope: LexicalScope,
+	kind: RouterBindingKind,
+): void => {
+	if (ts.isIdentifier(pattern)) {
+		scope.set(pattern.text, kind);
+		return;
+	}
+	for (const elem of pattern.elements) {
+		if (!ts.isOmittedExpression(elem)) bindPatternNames(elem.name, scope, kind);
+	}
+};
 
-	const routerVars = new Set<string>();
-	const destructuredNavFns = new Set<string>();
+const lookupBinding = (scopes: LexicalScope[], name: string): RouterBindingKind | undefined => {
+	for (let i = scopes.length - 1; i >= 0; i--) {
+		const found = scopes[i]?.get(name);
+		if (found !== undefined) return found;
+	}
+	return undefined;
+};
+
+const createsLexicalScope = (node: ts.Node): boolean =>
+	ts.isSourceFile(node) ||
+	ts.isBlock(node) ||
+	ts.isFunctionLike(node) ||
+	ts.isForStatement(node) ||
+	ts.isForInStatement(node) ||
+	ts.isForOfStatement(node) ||
+	ts.isCatchClause(node) ||
+	ts.isCaseClause(node);
+
+const bindNextRouterDecl = (decl: ts.VariableDeclaration, scope: LexicalScope): void => {
+	if (ts.isIdentifier(decl.name)) {
+		scope.set(decl.name.text, "next-router");
+		return;
+	}
+	if (!ts.isObjectBindingPattern(decl.name)) {
+		bindPatternNames(decl.name, scope, "other");
+		return;
+	}
+	for (const elem of decl.name.elements) {
+		if (!ts.isIdentifier(elem.name)) {
+			bindPatternNames(elem.name, scope, "other");
+			continue;
+		}
+		const prop =
+			elem.propertyName && ts.isIdentifier(elem.propertyName)
+				? elem.propertyName.text
+				: elem.name.text;
+		scope.set(elem.name.text, prop === "push" || prop === "replace" ? "next-nav-fn" : "other");
+	}
+};
+
+const findNextNavHardcodedAbsoluteCalls = (source: string, fileName = "fixture.tsx"): string[] => {
+	const sf = parseTsx(source, fileName);
+	const { nextNamedHooks, nextNamespaces } = collectRouterImports(sf);
+	if (nextNamedHooks.size === 0 && nextNamespaces.size === 0) return [];
+
+	const scopes: LexicalScope[] = [];
 	const matches: string[] = [];
 
-	for (const hookExpr of hookExprs) {
-		// Direct chained call: useRouter().push("/...") or useRouter().replace(`/...`)
-		const directPattern = new RegExp(
-			`${hookExpr}\\s*\\(\\s*\\)\\s*\\.\\s*(?:push|replace)\\s*\\(\\s*(?:"\\/|'\\/|\`\\/)`,
-			"g",
-		);
-		let directMatch = directPattern.exec(clean);
-		while (directMatch !== null) {
-			matches.push(directMatch[0].replace(/\s+/g, " ").trim());
-			directMatch = directPattern.exec(clean);
-		}
+	const visit = (node: ts.Node): void => {
+		const pushed = createsLexicalScope(node);
+		const currentScope: LexicalScope = pushed
+			? new Map()
+			: (scopes[scopes.length - 1] ?? new Map());
+		if (pushed) scopes.push(currentScope);
 
-		// Variable binding: const router = useRouter() / router = useRouter()
-		const varPattern = new RegExp(
-			`(?:(?:const|let|var)\\s+)?([A-Za-z_$][\\w$]*)(?:\\s*:\\s*[^=\\n]+)?\\s*=\\s*${hookExpr}\\s*\\(`,
-			"g",
-		);
-		let varMatch = varPattern.exec(clean);
-		while (varMatch !== null) {
-			if (varMatch[1]) routerVars.add(varMatch[1]);
-			varMatch = varPattern.exec(clean);
-		}
-
-		// Destructured binding: const { push, replace: navReplace } = useRouter()
-		const destructurePattern = new RegExp(
-			`(?:const|let|var)\\s*\\{([^}]*)\\}(?:\\s*:\\s*[^=\\n]+)?\\s*=\\s*${hookExpr}\\s*\\(`,
-			"g",
-		);
-		let destrMatch = destructurePattern.exec(clean);
-		while (destrMatch !== null) {
-			const entries = (destrMatch[1] ?? "").split(",");
-			for (const entry of entries) {
-				const trimmed = entry.trim();
-				if (!trimmed) continue;
-				const [propRaw, aliasRaw] = trimmed.split(":");
-				const prop = propRaw?.trim();
-				const local = (aliasRaw ?? propRaw)?.trim().split(/\s*=/)[0]?.trim();
-				if ((prop === "push" || prop === "replace") && local) {
-					destructuredNavFns.add(local);
-				}
+		if (ts.isParameter(node)) {
+			bindPatternNames(node.name, currentScope, "other");
+		} else if (ts.isVariableDeclaration(node)) {
+			if (
+				node.initializer &&
+				isCallToNextRouterHook(node.initializer, nextNamedHooks, nextNamespaces)
+			) {
+				bindNextRouterDecl(node, currentScope);
+			} else {
+				bindPatternNames(node.name, currentScope, "other");
 			}
-			destrMatch = destructurePattern.exec(clean);
+		} else if (
+			ts.isBinaryExpression(node) &&
+			node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+			ts.isIdentifier(node.left) &&
+			isCallToNextRouterHook(node.right, nextNamedHooks, nextNamespaces)
+		) {
+			currentScope.set(node.left.text, "next-router");
+		} else if (ts.isCallExpression(node) && isHardcodedAbsolutePathArg(node.arguments[0])) {
+			const callee = node.expression;
+			const isNavMethod =
+				ts.isPropertyAccessExpression(callee) &&
+				(callee.name.text === "push" || callee.name.text === "replace");
+			const hitsDirect =
+				isNavMethod && isCallToNextRouterHook(callee.expression, nextNamedHooks, nextNamespaces);
+			const hitsBound =
+				isNavMethod &&
+				ts.isIdentifier(callee.expression) &&
+				lookupBinding(scopes, callee.expression.text) === "next-router";
+			const hitsDestructured =
+				ts.isIdentifier(callee) && lookupBinding(scopes, callee.text) === "next-nav-fn";
+			if (hitsDirect || hitsBound || hitsDestructured) {
+				matches.push(node.getText(sf).replace(/\s+/g, " ").trim());
+			}
 		}
-	}
 
-	for (const varName of routerVars) {
-		const callPattern = new RegExp(
-			`\\b${escapeRegex(varName)}\\s*\\.\\s*(?:push|replace)\\s*\\(\\s*(?:"\\/|'\\/|\`\\/)`,
-			"g",
-		);
-		let callMatch = callPattern.exec(clean);
-		while (callMatch !== null) {
-			matches.push(callMatch[0].replace(/\s+/g, " ").trim());
-			callMatch = callPattern.exec(clean);
-		}
-	}
+		ts.forEachChild(node, visit);
+		if (pushed) scopes.pop();
+	};
 
-	for (const fnName of destructuredNavFns) {
-		const fnCallPattern = new RegExp(
-			`\\b${escapeRegex(fnName)}\\s*\\(\\s*(?:"\\/|'\\/|\`\\/)`,
-			"g",
-		);
-		let fnMatch = fnCallPattern.exec(clean);
-		while (fnMatch !== null) {
-			matches.push(fnMatch[0].replace(/\s+/g, " ").trim());
-			fnMatch = fnCallPattern.exec(clean);
-		}
-	}
-
+	visit(sf);
 	return matches;
 };
 
-const extractFunctionBody = (cleanSource: string, fnName: string): string | null => {
-	const arrowDecl = new RegExp(`\\b(?:const|let|var)\\s+${escapeRegex(fnName)}\\b[^=]*=`);
-	const arrowMatch = arrowDecl.exec(cleanSource);
-
-	let openBraceIdx = -1;
-	if (arrowMatch !== null) {
-		const arrowIdx = cleanSource.indexOf("=>", arrowMatch.index + arrowMatch[0].length);
-		if (arrowIdx !== -1) {
-			openBraceIdx = cleanSource.indexOf("{", arrowIdx + 2);
+const findFunctionBodyText = (source: string, fnName: string): string | null => {
+	const sf = parseTsx(source);
+	let bodyText: string | null = null;
+	const walk = (node: ts.Node): void => {
+		if (bodyText !== null) return;
+		if (
+			ts.isVariableDeclaration(node) &&
+			ts.isIdentifier(node.name) &&
+			node.name.text === fnName &&
+			node.initializer
+		) {
+			bodyText = node.initializer.getText(sf);
+			return;
 		}
-	} else {
-		const funcDecl = new RegExp(`\\bfunction\\s+${escapeRegex(fnName)}\\s*\\(`);
-		const funcMatch = funcDecl.exec(cleanSource);
-		if (funcMatch !== null) {
-			const closeParenIdx = cleanSource.indexOf(")", funcMatch.index + funcMatch[0].length);
-			if (closeParenIdx !== -1) {
-				openBraceIdx = cleanSource.indexOf("{", closeParenIdx + 1);
-			}
+		if (ts.isFunctionDeclaration(node) && node.name?.text === fnName && node.body) {
+			bodyText = node.body.getText(sf);
+			return;
 		}
-	}
-
-	if (openBraceIdx === -1) return null;
-
-	let depth = 0;
-	let quote: string | null = null;
-	for (let i = openBraceIdx; i < cleanSource.length; i++) {
-		const ch = cleanSource[i];
-		if (quote !== null) {
-			if (ch === "\\") {
-				i++;
-				continue;
-			}
-			if (ch === quote) quote = null;
-			continue;
-		}
-		if (ch === '"' || ch === "'" || ch === "`") {
-			quote = ch;
-			continue;
-		}
-		if (ch === "{") {
-			depth++;
-		} else if (ch === "}") {
-			depth--;
-			if (depth === 0) {
-				return cleanSource.slice(openBraceIdx + 1, i);
-			}
-		}
-	}
-
-	return null;
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return bodyText;
 };
 
 describe("Phase F Locale-Preserving Client Navigation Security", () => {
-	it("verifies static scanner detects non-localized next/navigation push/replace and permits router.refresh()", () => {
-		const safeAdminSource = `
+	it("resolves router bindings lexically so localized components pass while raw absolute calls fail", () => {
+		const multiComponentFixture = `
+			import { useRouter as useNextRouter } from "next/navigation";
+			import { useRouter as useLocalizedRouter } from "@/i18n/routing";
+			const AdminRefreshPanel = () => { const router = useNextRouter(); router.refresh(); return null; };
+			const LocalizedAdminAction = () => { const router = useLocalizedRouter(); router.replace("/admin"); return null; };
+		`;
+		expect(findNextNavHardcodedAbsoluteCalls(multiComponentFixture)).toEqual([]);
+
+		const mixedUnsafeFixture = `
+			import { useRouter as useNextRouter } from "next/navigation";
+			import { useRouter as useLocalizedRouter } from "@/i18n/routing";
+			const RawUnsafePanel = () => { const router = useNextRouter(); router.replace("/admin"); return null; };
+			const SafeLocalizedPanel = () => { const router = useLocalizedRouter(); router.replace("/booking/success"); return null; };
+		`;
+		expect(findNextNavHardcodedAbsoluteCalls(mixedUnsafeFixture)).toEqual([
+			'router.replace("/admin")',
+		]);
+	});
+
+	it("detects direct, variable, destructured, and template-literal non-localized calls while ignoring non-router .push()", () => {
+		const source = `
 			import { useRouter } from "next/navigation";
-			const Panel = () => {
-				const router = useRouter();
+			const Comp = (id: string) => {
 				const items: string[] = [];
 				items.push("/not-a-router-call");
-				router.refresh();
-			};
-		`;
-		expect(findNextNavHardcodedAbsoluteCalls(safeAdminSource)).toEqual([]);
-
-		const unsafePushSource = `
-			import { useRouter } from "next/navigation";
-			const Comp = () => {
 				const router = useRouter();
+				const { push: navPush } = useRouter();
 				router.push("/admin");
-				router.replace('/booking');
-				router.push(\`/booking/success?id=\${id}\`);
+				navPush('/booking');
+				useRouter().replace(\`/booking/success?id=\${id}\`);
 			};
 		`;
-		expect(findNextNavHardcodedAbsoluteCalls(unsafePushSource)).toHaveLength(3);
+		expect(findNextNavHardcodedAbsoluteCalls(source)).toHaveLength(3);
 	});
 
 	it("ensures no non-test src/ file uses next/navigation useRouter with hardcoded absolute .push()/.replace() paths", () => {
-		const files = walkNonTestSourceFiles(SRC_DIR);
 		const violations: string[] = [];
-
-		for (const filePath of files) {
+		for (const filePath of walkNonTestSourceFiles(SRC_DIR)) {
 			const relPath = path.relative(ROOT_DIR, filePath).replace(/\\/g, "/");
-			const content = fs.readFileSync(filePath, "utf8");
-			const calls = findNextNavHardcodedAbsoluteCalls(content);
-			for (const call of calls) {
+			for (const call of findNextNavHardcodedAbsoluteCalls(
+				fs.readFileSync(filePath, "utf8"),
+				relPath,
+			)) {
 				violations.push(`${relPath}: ${call}`);
 			}
 		}
-
 		expect(violations).toEqual([]);
 	});
 
-	it("enforces StepSummary.tsx uses locale-aware @/i18n/routing useRouter and markCompleted instead of reset() in handleSubmit", () => {
+	it("enforces StepSummary.tsx uses @/i18n/routing useRouter, markCompleted, and completedAppointmentId guards", () => {
 		const relPath = "src/features/booking/components/StepSummary.tsx";
 		const content = fs.readFileSync(path.join(ROOT_DIR, relPath), "utf8");
-		const clean = stripComments(content);
+		const imports = collectRouterImports(parseTsx(content, relPath));
 
-		expect(findNamedImportLocals(clean, "@/i18n/routing", "useRouter")).toContain("useRouter");
-		expect(findNamedImportLocals(clean, "next/navigation", "useRouter")).toEqual([]);
-		expect(findNamespaceImports(clean, "next/navigation")).toEqual([]);
+		expect(imports.localizedHooks.has("useRouter")).toBe(true);
+		expect(imports.nextNamedHooks.size).toBe(0);
+		expect(imports.nextNamespaces.size).toBe(0);
 
-		const handleSubmitBody = extractFunctionBody(clean, "handleSubmit");
+		const handleSubmitBody = findFunctionBodyText(content, "handleSubmit");
 		expect(handleSubmitBody).not.toBeNull();
+		expect(handleSubmitBody ?? "").toMatch(/\bcompletedAppointmentId\s*!==\s*null\b/);
 		expect(handleSubmitBody ?? "").toMatch(/\bmarkCompleted\s*\(/);
 		expect(handleSubmitBody ?? "").not.toMatch(/\breset\s*\(/);
 	});
@@ -277,10 +286,10 @@ describe("Phase F Locale-Preserving Client Navigation Security", () => {
 	it("enforces admin login page uses locale-aware @/i18n/routing useRouter instead of next/navigation", () => {
 		const relPath = "src/app/[locale]/admin/login/page.tsx";
 		const content = fs.readFileSync(path.join(ROOT_DIR, relPath), "utf8");
-		const clean = stripComments(content);
+		const imports = collectRouterImports(parseTsx(content, relPath));
 
-		expect(findNamedImportLocals(clean, "@/i18n/routing", "useRouter")).toContain("useRouter");
-		expect(findNamedImportLocals(clean, "next/navigation", "useRouter")).toEqual([]);
-		expect(findNamespaceImports(clean, "next/navigation")).toEqual([]);
+		expect(imports.localizedHooks.has("useRouter")).toBe(true);
+		expect(imports.nextNamedHooks.size).toBe(0);
+		expect(imports.nextNamespaces.size).toBe(0);
 	});
 });
