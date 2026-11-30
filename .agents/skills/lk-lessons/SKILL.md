@@ -27,7 +27,7 @@ description: Compact curated lessons learned from CodeRabbit PR reviews and secu
 - **[Typecheck]** Не пускай само `tsc --noEmit` -> винаги `next typegen && tsc --noEmit` _(генерира `.next/types` при чист checkout/CI)_.
 - **[API Timeouts]** За API route handlers с външни AI заявки задавай `export const maxDuration = 60;` и `timeout` на LLM клиента _(предотвратява Vercel serverless timeout)_.
 - **[Error Statuses]** В API route handlers не хвърляй `ZodError` към `500` -> хващай `ZodError` / невалиден JSON и връщай HTTP `400` _(чисти клиентски грешки без шум в сървърните логове)_.
-- **[Proxy IP Trust]** Не чети клиентския най-ляв `x-forwarded-for` за rate limit -> ползвай Vercel edge хедъри или `TRUSTED_PROXY_COUNT` отдясно наляво с fail-closed `"unknown"` _(спира IP spoofing)_.
+- **[Proxy IP Trust]** Не чети клиентския най-ляв `x-forwarded-for` -> ползвай Vercel edge хедъри или `TRUSTED_PROXY_COUNT` отдясно наляво; при неразрешим IP в production reject-ни (429 `IP_UNRESOLVED`), не споделяй общ `"unknown"` bucket _(спира spoofing и DoS-звезда)_.
 - **[Shared Client IP Helper]** Всички `rateLimit` извиквания (proxy, API routes, Server Actions) да ползват споделения `resolveClientIp(headers)`, никога суров `x-forwarded-for` _(пази споделения кеш и спира brute-force)_.
 - **[Rate Limit Capacity]** При пълен in-memory store не трий живи броячи -> първо изчиствай изтеклите, иначе отказвай нови ключове _(предотвратява DoS bypass)_.
 - **[Bounded Key Space]** Не вкарвай суров `pathname` за произволни подпътища в rate-limit ключа -> ключирай само известни нормализирани маршрути _(спира DoS запълване на 5000-слотовия кеш)_.
@@ -43,6 +43,7 @@ description: Compact curated lessons learned from CodeRabbit PR reviews and secu
 - **[Tailwind v4 Canonical Classes]** Ползвай каноничния Tailwind v4 синтаксис (`border-white/6`, `wrap-break-word`, `min-h-60`, `aspect-video`, `z-60`, `w-md`) вместо legacy/bracket форми (`border-white/[0.06]`, `break-words`, `min-h-[240px]`) _(0 IDE warnings и по-чист CSS)_.
 - **[Dropdown Escape Focus]** При затваряне на dropdown/popover с `Escape` връщай фокуса към бутона-тригер чрез `ref`, без да местиш фокуса при клик извън менюто _(WCAG keyboard accessibility)_.
 - **[Client-Server Schema Bounds]** При изпращане на история/масиви от клиента прилагай същите Contract-First лимити (`MAX_*`) като в сървърната Zod схема _(предотвратява повтарящи се HTTP 400 при дълги отговори)_.
+- **[Form Validation Feedback]** Всеки schema лимит (`min`/`max`) да има custom Zod message + next-intl ключ и да се рендира до полето _(иначе ограничението мълчаливо прекъсва формата без обратна връзка)_.
 - **[Async Abort Ownership]** В `fetch`/stream клиенти проверявай `controller.signal.aborted || abortRef.current !== controller` преди мутация на UI/fallback, включително след `.catch()` на `response.json()` _(спира отменени заявки да замърсяват ново състояние)_.
 - **[Streaming Empty Detection]** Отчитай стриймван текст като валиден само при `accumulated.trim().length > 0` (без да trim-ваш отделните чанкове) _(избягва празни балончета от whitespace-only потоци, пазейки форматирането)_.
 - **[Locale-Aware Client Routing]** За навигация в `src/` ползвай само `useRouter` от `@/i18n/routing` (никога `next/navigation` за `.push`/`.replace` към вътрешни пътища) _(предотвратява 307 redirect към `defaultLocale`)_.
