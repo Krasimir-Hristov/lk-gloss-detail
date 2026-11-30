@@ -97,4 +97,10 @@ export const ASSESSMENT_RATE_LIMIT = {
 // Chatbot-specific limits
 export const CHATBOT_RATE_LIMIT = {
 	message: { interval: 60_000, maxRequests: 15 }, // 15 requests per minute
+	hourly: { interval: 3_600_000, maxRequests: 60 }, // 60 requests per hour
+} as const;
+
+// Booking-specific limits
+export const BOOKING_RATE_LIMIT = {
+	create: { interval: 300_000, maxRequests: 5 }, // 5 booking attempts per 5 minutes
 } as const;
