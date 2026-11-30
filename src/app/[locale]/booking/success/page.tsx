@@ -1,14 +1,18 @@
 import { ArrowLeft, CheckCircle2, Mail, Phone, Sparkles } from "lucide-react";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { BrandLogo } from "@/components/shared/BrandLogo";
+import { BOOKING_RECEIPT_COOKIE, verifyBookingReceiptToken } from "@/lib/booking/receiptCookie";
 import { createServiceClient } from "@/lib/supabase/service";
 
 import type { Metadata } from "next";
 
 type Params = { locale: string };
 type SearchParams = { id?: string };
+
+const APPOINTMENT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const generateMetadata = async ({
 	params,
@@ -20,6 +24,7 @@ export const generateMetadata = async ({
 
 	return {
 		title: t("title"),
+		robots: { index: false, follow: false },
 	};
 };
 
@@ -51,10 +56,16 @@ const BookingSuccessPage = async ({
 
 	const t = await getTranslations({ locale, namespace: "Booking" });
 
+	const appointmentId = typeof id === "string" && APPOINTMENT_ID_PATTERN.test(id) ? id : null;
+	const cookieStore = await cookies();
+	const receiptToken = cookieStore.get(BOOKING_RECEIPT_COOKIE)?.value;
+	const isAuthorized =
+		appointmentId !== null && verifyBookingReceiptToken(receiptToken, appointmentId);
+
 	let email = "";
 	let phone = "";
-	if (id) {
-		const contact = await getAppointmentContact(id);
+	if (isAuthorized && appointmentId) {
+		const contact = await getAppointmentContact(appointmentId);
 		if (contact) {
 			email = contact.email ?? "";
 			phone = contact.phone ?? "";

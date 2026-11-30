@@ -1,21 +1,23 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { cookies, headers } from "next/headers";
 
+import {
+	CreateBookingActionSchema,
+	type BookingErrorCode,
+	type CreateBookingActionInput,
+} from "@/features/booking/schemas/bookingSchema";
 import { routing } from "@/i18n/routing";
+import {
+	BOOKING_RECEIPT_COOKIE,
+	BOOKING_RECEIPT_TTL_SECONDS,
+	createBookingReceiptToken,
+} from "@/lib/booking/receiptCookie";
 import { getBerlinTodayIso } from "@/lib/date/berlinDate";
+import { resolveClientIp } from "@/lib/http/resolveClientIp";
+import { BOOKING_RATE_LIMIT, rateLimit } from "@/lib/rateLimit";
 import { createServiceClient } from "@/lib/supabase/service";
-
-const CreateBookingSchema = z.object({
-	firstName: z.string().min(1),
-	lastName: z.string().min(1),
-	email: z.email(),
-	phone: z.string().min(6),
-	carDescription: z.string().optional(),
-	selectedServiceIds: z.array(z.uuid()).min(1),
-	bookingDate: z.iso.date(),
-});
 
 interface CreateBookingRpcArgs {
 	p_first_name: string;
@@ -36,7 +38,7 @@ interface BookingRpcClient {
 
 type BookingResult =
 	| { success: true; appointmentId: string }
-	| { success: false; error: "DATE_TAKEN" | "DATE_BLOCKED" | "INVALID_DATA" | "INTERNAL_ERROR" };
+	| { success: false; error: BookingErrorCode };
 
 const revalidateBookingPaths = (): void => {
 	for (const loc of routing.locales) {
@@ -50,11 +52,9 @@ const revalidateBookingPaths = (): void => {
 	}
 };
 
-export const createBooking = async (
-	data: z.infer<typeof CreateBookingSchema>,
-): Promise<BookingResult> => {
+export const createBooking = async (data: CreateBookingActionInput): Promise<BookingResult> => {
 	try {
-		const parsed = CreateBookingSchema.safeParse(data);
+		const parsed = CreateBookingActionSchema.safeParse(data);
 		if (!parsed.success) {
 			console.error(
 				"[booking/create] Validation error:",
@@ -66,6 +66,29 @@ export const createBooking = async (
 		const { firstName, lastName, email, phone, carDescription, selectedServiceIds, bookingDate } =
 			parsed.data;
 
+		// Reject past dates in the Berlin business timezone before hitting the RPC.
+		if (bookingDate < getBerlinTodayIso()) {
+			console.warn("[booking/create] Rejected past booking date:", bookingDate);
+			return { success: false, error: "INVALID_DATA" };
+		}
+
+		// Rate limit booking attempts by client IP.
+		let ip = "unknown";
+		try {
+			const headerList = await headers();
+			ip = resolveClientIp(headerList);
+		} catch {
+			// Outside Next.js request context (e.g. direct unit test invocation).
+		}
+
+		const rateLimitResult = rateLimit(`${ip}:booking:create`, BOOKING_RATE_LIMIT.create);
+		if (!rateLimitResult.success) {
+			console.warn(`[booking/create] Rate limit exceeded for IP: ${ip}`);
+			return { success: false, error: "TOO_MANY_REQUESTS" };
+		}
+
+		const dedupedServiceIds = Array.from(new Set(selectedServiceIds));
+
 		const supabase = createServiceClient();
 		const rpcClient = supabase as unknown as BookingRpcClient;
 
@@ -76,7 +99,7 @@ export const createBooking = async (
 			p_phone: phone,
 			p_car_description: carDescription ?? null,
 			p_booking_date: bookingDate,
-			p_service_ids: selectedServiceIds,
+			p_service_ids: dedupedServiceIds,
 		});
 
 		if (error) {
@@ -86,6 +109,9 @@ export const createBooking = async (
 			if (error.message.includes("DATE_TAKEN") || error.code === "23505") {
 				return { success: false, error: "DATE_TAKEN" };
 			}
+			if (error.message.includes("PAST_DATE") || error.message.includes("INVALID_SERVICES")) {
+				return { success: false, error: "INVALID_DATA" };
+			}
 			console.error("[booking/create] RPC error:", error.message);
 			return { success: false, error: "INTERNAL_ERROR" };
 		}
@@ -93,6 +119,26 @@ export const createBooking = async (
 		if (typeof appointmentId !== "string" || appointmentId.length === 0) {
 			console.error("[booking/create] RPC returned invalid appointment ID");
 			return { success: false, error: "INTERNAL_ERROR" };
+		}
+
+		// Issue a signed HttpOnly receipt cookie so the success page can verify access.
+		const receiptToken = createBookingReceiptToken(appointmentId);
+		if (receiptToken) {
+			try {
+				const cookieStore = await cookies();
+				cookieStore.set({
+					name: BOOKING_RECEIPT_COOKIE,
+					value: receiptToken,
+					httpOnly: true,
+					secure: true,
+					sameSite: "strict",
+					path: "/",
+					maxAge: BOOKING_RECEIPT_TTL_SECONDS,
+				});
+			} catch (err: unknown) {
+				const msg = err instanceof Error ? err.message : "Unknown error";
+				console.error("[booking/create] Failed to set receipt cookie:", msg);
+			}
 		}
 
 		revalidateBookingPaths();

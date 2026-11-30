@@ -224,7 +224,8 @@
 			"redirecting": "Termini juaj u ruajt! Po ridrejtohemi te konfirmimi...",
 			"back": "Kthehu",
 			"dateTaken": "Kjo datë sapo u rezervua. Ju lutemi zgjidhni një datë tjetër.",
-			"generic": "Ndodhi një gabim. Ju lutemi provoni përsëri."
+			"generic": "Ndodhi një gabim. Ju lutemi provoni përsëri.",
+			"rateLimited": "Shumë përpjekje për rezervim. Ju lutemi prisni disa minuta dhe provoni përsëri."
 		},
 		"dossier": {
 			"title": "Përmbledhja e Rezervimit",
@@ -278,6 +279,8 @@
 			"submitting": "Po dërgohet...",
 			"submitSuccess": "Faleminderit! Do t'ju kontaktojmë shumë shpejt.",
 			"submitError": "Ndodhi një gabim. Ju lutemi provoni përsëri.",
+			"rateLimited": "Shumë dërgesa. Ju lutemi prisni pak dhe provoni përsëri.",
+			"invalidData": "Ju lutemi kontrolloni të dhënat dhe provoni përsëri.",
 			"nameRequired": "Emri është i detyrueshëm",
 			"invalidEmail": "Kërkohet adresë email e vlefshme",
 			"invalidPhone": "Kërkohet numër telefoni i vlefshëm",
@@ -345,6 +348,7 @@
 		"openChat": "Hap bisedën",
 		"closeChat": "Mbyll bisedën",
 		"errorFallback": "Na vjen keq, diçka shkoi keq. Ju lutemi provoni përsëri.",
+		"rateLimited": "Shumë mesazhe. Ju lutemi prisni pak dhe provoni përsëri.",
 		"links": {
 			"services": "Shërbimet",
 			"booking": "Rezervo Termin",

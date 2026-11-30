@@ -142,11 +142,25 @@ export default async function proxy(request: NextRequest) {
 	if (pathname.startsWith("/api/chatbot/")) {
 		const normalizedPath = pathname.replace(/\/+$/, "");
 		if (normalizedPath === "/api/chatbot/message") {
-			const key = `${ip}:chatbot:message`;
-			const result = rateLimit(key, CHATBOT_RATE_LIMIT.message);
+			const minuteKey = `${ip}:chatbot:message`;
+			const minuteResult = rateLimit(minuteKey, CHATBOT_RATE_LIMIT.message);
 
-			if (!result.success) {
-				const retryAfter = Math.ceil(result.resetIn / 1000);
+			if (!minuteResult.success) {
+				const retryAfter = Math.ceil(minuteResult.resetIn / 1000);
+				return NextResponse.json(
+					{ error: "Too many requests. Please slow down.", code: "RATE_LIMITED", retryAfter },
+					{
+						status: 429,
+						headers: { "Retry-After": String(retryAfter) },
+					},
+				);
+			}
+
+			const hourlyKey = `${ip}:chatbot:hourly`;
+			const hourlyResult = rateLimit(hourlyKey, CHATBOT_RATE_LIMIT.hourly);
+
+			if (!hourlyResult.success) {
+				const retryAfter = Math.ceil(hourlyResult.resetIn / 1000);
 				return NextResponse.json(
 					{ error: "Too many requests. Please slow down.", code: "RATE_LIMITED", retryAfter },
 					{

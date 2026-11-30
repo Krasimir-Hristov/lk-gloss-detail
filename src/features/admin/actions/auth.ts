@@ -9,6 +9,7 @@ import {
 	type AuthResult,
 } from "@/features/admin/schemas/authSchema";
 import { isAdminUser } from "@/features/admin/utils/auth";
+import { resolveAppLocale } from "@/i18n/locales";
 import { resolveClientIp } from "@/lib/http/resolveClientIp";
 import { rateLimit } from "@/lib/rateLimit";
 import { createClient } from "@/lib/supabase/server";
@@ -56,7 +57,7 @@ export const loginAdmin = async (data: LoginFormValues): Promise<AuthResult> => 
 			console.error("[auth/login] Authorization failed: Not an admin profile");
 			// Sign out immediately if logged in but not an admin
 			await supabase.auth.signOut();
-			return { success: false, error: "not_admin" };
+			return { success: false, error: "invalid_credentials" };
 		}
 
 		return { success: true };
@@ -84,6 +85,6 @@ export const logoutAdmin = async (locale: string): Promise<void> => {
 	}
 
 	if (shouldRedirect) {
-		redirect(`/${locale}/admin/login`);
+		redirect(`/${resolveAppLocale(locale)}/admin/login`);
 	}
 };

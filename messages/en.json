@@ -224,7 +224,8 @@
 			"redirecting": "Your appointment has been saved! Redirecting to confirmation...",
 			"back": "Back",
 			"dateTaken": "This appointment has just been taken. Please choose another date.",
-			"generic": "An error occurred. Please try again."
+			"generic": "An error occurred. Please try again.",
+			"rateLimited": "Too many booking attempts. Please wait a few minutes and try again."
 		},
 		"dossier": {
 			"title": "Booking Dossier",
@@ -278,6 +279,8 @@
 			"submitting": "Sending...",
 			"submitSuccess": "Thank you! We will contact you shortly.",
 			"submitError": "An error occurred. Please try again.",
+			"rateLimited": "Too many submissions. Please wait a moment and try again.",
+			"invalidData": "Please check your entries and try again.",
 			"nameRequired": "Name is required",
 			"invalidEmail": "Valid email required",
 			"invalidPhone": "Valid phone number required",
@@ -345,6 +348,7 @@
 		"openChat": "Open chat",
 		"closeChat": "Close chat",
 		"errorFallback": "Sorry, something went wrong. Please try again.",
+		"rateLimited": "Too many messages. Please wait a moment and try again.",
 		"links": {
 			"services": "Services",
 			"booking": "Book Appointment",

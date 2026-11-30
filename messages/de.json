@@ -224,7 +224,8 @@
 			"redirecting": "Ihr Termin wurde gespeichert! Weiterleitung zur Bestätigung...",
 			"back": "Zurück",
 			"dateTaken": "Dieser Termin wurde leider gerade vergeben. Bitte wählen Sie ein anderes Datum.",
-			"generic": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut."
+			"generic": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
+			"rateLimited": "Zu viele Buchungsversuche. Bitte warte einige Minuten und versuche es erneut."
 		},
 		"dossier": {
 			"title": "Buchungsübersicht",
@@ -278,6 +279,8 @@
 			"submitting": "Wird gesendet...",
 			"submitSuccess": "Vielen Dank! Wir werden uns in Kürze bei Ihnen melden.",
 			"submitError": "Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
+			"rateLimited": "Zu viele Anfragen. Bitte warte einen Moment und versuche es erneut.",
+			"invalidData": "Bitte überprüfe deine Angaben und versuche es erneut.",
 			"nameRequired": "Name ist erforderlich",
 			"invalidEmail": "Gültige E-Mail-Adresse erforderlich",
 			"invalidPhone": "Gültige Telefonnummer erforderlich",
@@ -345,6 +348,7 @@
 		"openChat": "Chat öffnen",
 		"closeChat": "Chat schließen",
 		"errorFallback": "Entschuldigung, etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+		"rateLimited": "Zu viele Nachrichten. Bitte warte einen Moment und versuche es erneut.",
 		"links": {
 			"services": "Dienstleistungen",
 			"booking": "Termin buchen",

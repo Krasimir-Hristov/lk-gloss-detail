@@ -224,7 +224,8 @@
 			"redirecting": "Randevunuz kaydedildi! Onay sayfasına yönlendiriliyorsunuz...",
 			"back": "Geri",
 			"dateTaken": "Bu tarih maalesef az önce rezerve edildi. Lütfen başka bir tarih seçin.",
-			"generic": "Bir hata oluştu. Lütfen tekrar deneyin."
+			"generic": "Bir hata oluştu. Lütfen tekrar deneyin.",
+			"rateLimited": "Çok fazla rezervasyon denemesi. Lütfen birkaç dakika bekleyin ve tekrar deneyin."
 		},
 		"dossier": {
 			"title": "Randevu Özeti",
@@ -278,6 +279,8 @@
 			"submitting": "Gönderiliyor...",
 			"submitSuccess": "Teşekkürler! Kısa süre içinde size dönüş yapacağız.",
 			"submitError": "Bir hata oluştu. Lütfen tekrar deneyin.",
+			"rateLimited": "Çok fazla gönderi. Lütfen biraz bekleyin ve tekrar deneyin.",
+			"invalidData": "Lütfen bilgilerinizi kontrol edip tekrar deneyin.",
 			"nameRequired": "Ad soyad gereklidir",
 			"invalidEmail": "Geçerli bir e-posta adresi gereklidir",
 			"invalidPhone": "Geçerli bir telefon numarası gereklidir",
@@ -345,6 +348,7 @@
 		"openChat": "Sohbeti aç",
 		"closeChat": "Sohbeti kapat",
 		"errorFallback": "Üzgünüz, bir sorun oluştu. Lütfen tekrar deneyin.",
+		"rateLimited": "Çok fazla mesaj. Lütfen biraz bekleyin ve tekrar deneyin.",
 		"links": {
 			"services": "Hizmetler",
 			"booking": "Randevu Al",

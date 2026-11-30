@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 
 import { isAdminUser } from "@/features/admin/utils/auth";
@@ -39,6 +40,7 @@ export const getCachedAdminSession = cache(async (): Promise<AdminSession | null
 
 		return { user, supabase };
 	} catch (err: unknown) {
+		unstable_rethrow(err);
 		console.error("[requireAdmin/getCachedAdminSession] Unexpected error:", err);
 		return null;
 	}
