@@ -5,7 +5,7 @@ export const BookingClientInfoSchema = z.object({
 	lastName: z.string().trim().min(1, "lastNameRequired").max(100, "lastNameRequired"),
 	email: z.string().trim().email("invalidEmail").max(320, "invalidEmail"),
 	phone: z.string().trim().min(6, "invalidPhone").max(30, "invalidPhone"),
-	carDescription: z.string().trim().max(1000).optional(),
+	carDescription: z.string().trim().max(1000, "carDescriptionTooLong").optional(),
 	gdprAccepted: z.boolean().refine((value) => value === true, {
 		message: "gdprRequired",
 	}),

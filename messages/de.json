@@ -178,6 +178,7 @@
 			"phone": "Telefon",
 			"carDescription": "Beschreibung Ihres Fahrzeugs",
 			"carDescriptionHint": "Was soll gemacht werden? (freiwillig)",
+			"carDescriptionTooLong": "Die Fahrzeugbeschreibung darf höchstens 1000 Zeichen lang sein.",
 			"gdpr": "Ich stimme den Datenschutzbestimmungen und AGB zu",
 			"privacyLink": "Datenschutzerklärung",
 			"firstNameRequired": "Bitte geben Sie Ihren Vornamen ein",

@@ -178,6 +178,7 @@
 			"phone": "Telefon",
 			"carDescription": "Araç açıklaması",
 			"carDescriptionHint": "Neler yapılmasını istersiniz? (isteğe bağlı)",
+			"carDescriptionTooLong": "Araç açıklaması en fazla 1000 karakter olmalıdır.",
 			"gdpr": "Gizlilik politikasını ve kullanım koşullarını kabul ediyorum",
 			"privacyLink": "Gizlilik Politikası",
 			"firstNameRequired": "Lütfen adınızı girin",

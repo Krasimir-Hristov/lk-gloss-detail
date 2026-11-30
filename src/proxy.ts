@@ -41,6 +41,18 @@ export default async function proxy(request: NextRequest) {
 	const currentRequest = new NextRequest(request, { headers: safeHeaders });
 	const ip = resolveClientIp(currentRequest.headers);
 
+	// ── Fail-closed IP perimeter for rate-limited API routes ──────────
+	// Never collapse unresolved clients into a single shared "unknown" bucket
+	// (which one abuser could exhaust for everyone). Reject in production.
+	const rejectIfUnresolvedIp = () => {
+		if (ip !== "unknown" || process.env.NODE_ENV !== "production") return null;
+		console.warn("[proxy] Rejecting rate-limited request: unresolvable client IP");
+		return NextResponse.json(
+			{ error: "Unable to verify request origin.", code: "IP_UNRESOLVED" },
+			{ status: 429 },
+		);
+	};
+
 	// ── Admin Route Protection ────────────────────────────────────────
 	if (isProtectedRoute(pathname)) {
 		let supabaseResponse = NextResponse.next({
@@ -115,6 +127,9 @@ export default async function proxy(request: NextRequest) {
 					: null;
 
 		if (bucket !== null) {
+			const unresolvedResponse = rejectIfUnresolvedIp();
+			if (unresolvedResponse) return unresolvedResponse;
+
 			const key = `${ip}:assessment:${bucket}`;
 			const result = rateLimit(key, ASSESSMENT_RATE_LIMIT[bucket]);
 
@@ -142,6 +157,9 @@ export default async function proxy(request: NextRequest) {
 	if (pathname.startsWith("/api/chatbot/")) {
 		const normalizedPath = pathname.replace(/\/+$/, "");
 		if (normalizedPath === "/api/chatbot/message") {
+			const unresolvedResponse = rejectIfUnresolvedIp();
+			if (unresolvedResponse) return unresolvedResponse;
+
 			const minuteKey = `${ip}:chatbot:message`;
 			const minuteResult = rateLimit(minuteKey, CHATBOT_RATE_LIMIT.message);
 

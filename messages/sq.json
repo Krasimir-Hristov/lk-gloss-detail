@@ -178,6 +178,7 @@
 			"phone": "Telefoni",
 			"carDescription": "Përshkrimi i automjetit",
 			"carDescriptionHint": "Çfarë dëshironi të bëhet? (opsionale)",
+			"carDescriptionTooLong": "Përshkrimi i automjetit duhet të jetë maksimumi 1000 karaktere.",
 			"gdpr": "Pajtohem me politikën e privatësisë dhe kushtet e shërbimit",
 			"privacyLink": "Politika e Privatësisë",
 			"firstNameRequired": "Ju lutemi shkruani emrin tuaj",

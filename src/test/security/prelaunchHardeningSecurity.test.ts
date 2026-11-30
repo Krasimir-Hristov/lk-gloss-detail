@@ -185,6 +185,22 @@ describe("Phase G Pre-Launch Hardening Security Checks", () => {
 			expect(blockedResponse.status).toBe(429);
 			expect(blockedResponse.headers.get("Retry-After")).toBeTruthy();
 		});
+
+		it("rejects rate-limited API requests in production when the client IP cannot be resolved", async () => {
+			vi.stubEnv("NODE_ENV", "production");
+			vi.stubEnv("VERCEL", "");
+			vi.stubEnv("TRUSTED_PROXY_COUNT", "");
+
+			const response = await proxy(
+				new NextRequest("http://localhost:3000/api/chatbot/message", {
+					method: "POST",
+					headers: { "x-forwarded-for": "203.0.113.1" },
+				}),
+			);
+
+			expect(response.status).toBe(429);
+			expect(await response.text()).toContain("IP_UNRESOLVED");
+		});
 	});
 
 	describe("Static security checks", () => {

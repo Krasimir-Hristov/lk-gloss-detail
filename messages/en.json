@@ -178,6 +178,7 @@
 			"phone": "Phone",
 			"carDescription": "Vehicle Description",
 			"carDescriptionHint": "What should be done? (optional)",
+			"carDescriptionTooLong": "The vehicle description must be at most 1000 characters.",
 			"gdpr": "I agree to the privacy policy and terms of service",
 			"privacyLink": "Privacy Policy",
 			"firstNameRequired": "Please enter your first name",
