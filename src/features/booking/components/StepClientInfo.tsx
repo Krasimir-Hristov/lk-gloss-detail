@@ -197,13 +197,18 @@ export const StepClientInfo: React.FC = () => {
 				<Textarea
 					id="carDescription"
 					aria-invalid={Boolean(errors.carDescription)}
+					aria-describedby={errors.carDescription ? "carDescription-error" : undefined}
 					{...register("carDescription")}
 					placeholder={t("carDescriptionHint")}
 					rows={4}
 					className="min-h-28 rounded-xl border-white/10 bg-[#0b0b11]/90 px-4 py-3 text-base leading-relaxed text-white transition-all duration-200 placeholder:text-[#6f6882] hover:border-white/18 focus-visible:border-[#a855f7]/75 focus-visible:bg-[#10101a] focus-visible:ring-2 focus-visible:ring-[#7b2dff]/30 sm:text-sm"
 				/>
 				{errors.carDescription ? (
-					<p role="alert" className="flex items-center gap-1.5 text-xs font-medium text-rose-400">
+					<p
+						id="carDescription-error"
+						role="alert"
+						className="flex items-center gap-1.5 text-xs font-medium text-rose-400"
+					>
 						<AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
 						<span>{t(errors.carDescription.message as string)}</span>
 					</p>
