@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createBooking, getUnavailableDates } from "@/actions/booking";
 import { addDaysBerlinIso, getBerlinTodayIso } from "@/lib/date/berlinDate";
@@ -13,20 +13,39 @@ interface ChainableFilter<T> extends PromiseLike<QueryResult<T>> {
 	neq: (column: string, value: string) => ChainableFilter<T>;
 }
 
-const { mockRevalidatePath, mockRpc, mockAppointmentsGte, mockAppointmentsNeq, mockState } =
-	vi.hoisted(() => ({
-		mockRevalidatePath: vi.fn(),
-		mockRpc: vi.fn(),
-		mockAppointmentsGte: vi.fn(),
-		mockAppointmentsNeq: vi.fn(),
-		mockState: {
-			appointments: [] as Array<{ booking_date: string; status: string }>,
-			blockedDates: [] as Array<{ blocked_date: string }>,
-		},
-	}));
+const {
+	mockRevalidatePath,
+	mockRpc,
+	mockAppointmentsGte,
+	mockAppointmentsNeq,
+	mockCookieSet,
+	mockState,
+	mockIpHolder,
+} = vi.hoisted(() => ({
+	mockRevalidatePath: vi.fn(),
+	mockRpc: vi.fn(),
+	mockAppointmentsGte: vi.fn(),
+	mockAppointmentsNeq: vi.fn(),
+	mockCookieSet: vi.fn(),
+	mockState: {
+		appointments: [] as Array<{ booking_date: string; status: string }>,
+		blockedDates: [] as Array<{ blocked_date: string }>,
+	},
+	mockIpHolder: { value: "10.0.0.1" },
+}));
 
 vi.mock("next/cache", () => ({
 	revalidatePath: mockRevalidatePath,
+}));
+
+vi.mock("next/headers", () => ({
+	headers: vi.fn(async () => ({
+		get: (name: string) => (name === "x-vercel-forwarded-for" ? mockIpHolder.value : null),
+	})),
+	cookies: vi.fn(async () => ({
+		set: mockCookieSet,
+		get: vi.fn(() => undefined),
+	})),
 }));
 
 const createFilterBuilder = <T extends Record<string, string>>(
@@ -88,6 +107,9 @@ describe("Booking Server Actions Integration", () => {
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		vi.stubEnv("VERCEL", "1");
+		vi.stubEnv("BOOKING_RECEIPT_SECRET", "test-secret-value");
+		mockIpHolder.value = `10.0.0.${Math.floor(Math.random() * 9000) + 100}`;
 		mockState.appointments = [
 			{ booking_date: activeDate, status: "confirmed" },
 			{ booking_date: cancelledDate, status: "cancelled" },
@@ -107,6 +129,10 @@ describe("Booking Server Actions Integration", () => {
 			}
 			return Promise.resolve({ data: "appointment-uuid-123", error: null });
 		});
+	});
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
 	});
 
 	describe("getUnavailableDates()", () => {
@@ -150,6 +176,12 @@ describe("Booking Server Actions Integration", () => {
 			expect(revalidated.some((p) => p.endsWith("/admin"))).toBe(true);
 			expect(revalidated.some((p) => p.endsWith("/admin/appointments"))).toBe(true);
 			expect(revalidated.some((p) => p.endsWith("/booking"))).toBe(true);
+			expect(mockCookieSet).toHaveBeenCalledWith(
+				expect.objectContaining({
+					name: "lk_booking_receipt",
+					httpOnly: true,
+				}),
+			);
 		});
 
 		it("returns DATE_BLOCKED error when RPC rejects a manually blocked date", async () => {

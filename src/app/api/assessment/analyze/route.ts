@@ -4,16 +4,27 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { AnalyzeRequestSchema } from "@/features/assessment/schemas/assessmentSchema";
 import { assessmentAnalysisGraph } from "@/lib/ai/assessmentAnalysisGraph";
+import {
+	InvalidJsonError,
+	PayloadTooLargeError,
+	readBoundedJson,
+} from "@/lib/http/readBoundedJson";
 
 export const maxDuration = 60;
+
+const MAX_REQUEST_BODY_BYTES = 16 * 1024;
 
 export async function POST(request: NextRequest) {
 	try {
 		let body: unknown;
 		try {
-			body = await request.json();
-		} catch {
-			return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+			body = await readBoundedJson(request, MAX_REQUEST_BODY_BYTES);
+		} catch (err: unknown) {
+			if (err instanceof PayloadTooLargeError) {
+				return NextResponse.json({ error: "Payload too large." }, { status: 413 });
+			}
+			const reason = err instanceof InvalidJsonError ? err.message : "Invalid JSON payload.";
+			return NextResponse.json({ error: reason }, { status: 400 });
 		}
 
 		const parsed = AnalyzeRequestSchema.safeParse(body);

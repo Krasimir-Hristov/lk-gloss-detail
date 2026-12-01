@@ -9,6 +9,8 @@ import { AdminMobileHeader } from "@/features/admin/components/AdminMobileHeader
 import { AdminSidebarNav, type AdminNavItem } from "@/features/admin/components/AdminSidebarNav";
 import { getCachedAdminSession } from "@/lib/auth/requireAdmin";
 
+export const dynamic = "force-dynamic";
+
 interface AdminLayoutProps {
 	children: React.ReactNode;
 	params: Promise<{ locale: string }>;

@@ -52,27 +52,30 @@ export const ChatMessageBubble = ({ message }: ChatMessageBubbleProps) => {
 							components={{
 								a: ({ href, children }: LinkProps) => {
 									if (!href) return <span>{children}</span>;
-									const isHash = href.includes("#");
-									const isExternal = href.startsWith("http://") || href.startsWith("https://");
 
-									if (isHash) {
+									// Reject protocol-relative / unsafe URLs outright.
+									if (href.startsWith("//")) return <span>{children}</span>;
+
+									const isExternal = href.startsWith("http://") || href.startsWith("https://");
+									const isHash = href.includes("#");
+
+									if (isHash && !isExternal) {
+										const hash = `#${href.slice(href.indexOf("#") + 1)}`;
 										return (
-											<a
+											<NextLink
 												href={href}
 												onClick={(e) => {
+													const element = document.getElementById(hash.slice(1));
+													if (!element) return;
 													e.preventDefault();
-													const hash = href.slice(href.indexOf("#"));
-													const element = document.querySelector(hash);
-													if (element) {
-														element.scrollIntoView({ behavior: "smooth" });
-													}
+													element.scrollIntoView({ behavior: "smooth" });
 													const cleanUrl = window.location.pathname + hash;
 													window.history.replaceState(null, "", cleanUrl);
 												}}
 												className="font-semibold text-[#d1bcff] underline underline-offset-2 transition-colors hover:text-white"
 											>
 												{children}
-											</a>
+											</NextLink>
 										);
 									}
 

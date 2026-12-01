@@ -16,7 +16,9 @@ import type { ContactFormData } from "@/features/contact/schemas/contactSchema";
 export const ContactForm: React.FC = () => {
 	const t = useTranslations("Contact.form");
 	const [status, setStatus] = React.useState<"idle" | "loading" | "success" | "error">("idle");
-	const [errorMsg, setErrorMsg] = React.useState("");
+	const [errorKey, setErrorKey] = React.useState<
+		"rateLimited" | "invalidData" | "submitError" | null
+	>(null);
 
 	const {
 		control,
@@ -30,7 +32,7 @@ export const ContactForm: React.FC = () => {
 
 	const onSubmit = async (data: ContactFormData) => {
 		setStatus("loading");
-		setErrorMsg("");
+		setErrorKey(null);
 		try {
 			const response = await fetch("/api/contact", {
 				method: "POST",
@@ -39,17 +41,29 @@ export const ContactForm: React.FC = () => {
 				},
 				body: JSON.stringify(data),
 			});
-			const result = (await response.json()) as { success: boolean; error?: string };
-			if (result.success) {
+			const result = (await response.json().catch(() => null)) as {
+				success: boolean;
+				error?: string;
+			} | null;
+
+			if (result?.success) {
 				setStatus("success");
 				reset();
-			} else {
-				setStatus("error");
-				setErrorMsg(result.error || "Unknown error");
+				return;
 			}
-		} catch (err) {
+
 			setStatus("error");
-			setErrorMsg(err instanceof Error ? err.message : "Unknown error");
+			const rawError = result?.error;
+			if (!response.ok && (response.status === 429 || rawError === "TOO_MANY_REQUESTS")) {
+				setErrorKey("rateLimited");
+			} else if (rawError === "INVALID_DATA") {
+				setErrorKey("invalidData");
+			} else {
+				setErrorKey("submitError");
+			}
+		} catch {
+			setStatus("error");
+			setErrorKey("submitError");
 		}
 	};
 
@@ -75,6 +89,7 @@ export const ContactForm: React.FC = () => {
 						<Input
 							id="contact-name"
 							placeholder={t("namePlaceholder")}
+							disabled={status === "loading"}
 							className="h-11 border-[#4a4456] bg-[#1a1a2e] text-base text-white placeholder:text-[#888] sm:text-sm"
 							{...field}
 						/>
@@ -95,6 +110,7 @@ export const ContactForm: React.FC = () => {
 							id="contact-email"
 							type="email"
 							placeholder="name@example.com"
+							disabled={status === "loading"}
 							className="h-11 border-[#4a4456] bg-[#1a1a2e] text-base text-white placeholder:text-[#888] sm:text-sm"
 							{...field}
 						/>
@@ -115,6 +131,7 @@ export const ContactForm: React.FC = () => {
 							id="contact-phone"
 							type="tel"
 							placeholder="+49 151 12345678"
+							disabled={status === "loading"}
 							className="h-11 border-[#4a4456] bg-[#1a1a2e] text-base text-white placeholder:text-[#888] sm:text-sm"
 							{...field}
 						/>
@@ -135,6 +152,7 @@ export const ContactForm: React.FC = () => {
 							id="contact-message"
 							rows={4}
 							placeholder={t("messagePlaceholder")}
+							disabled={status === "loading"}
 							className="w-full rounded-lg border border-[#4a4456] bg-[#1a1a2e] px-3 py-2.5 text-base text-white outline-none placeholder:text-[#888] focus:border-[#7b2dff]/50 sm:text-sm"
 							{...field}
 						/>
@@ -145,11 +163,8 @@ export const ContactForm: React.FC = () => {
 				) : null}
 			</div>
 
-			{status === "error" ? (
-				<p className="text-sm text-red-400">
-					{t("submitError")}
-					{errorMsg ? ` (${errorMsg})` : ""}
-				</p>
+			{status === "error" && errorKey ? (
+				<p className="text-sm text-red-400">{t(errorKey)}</p>
 			) : null}
 
 			<Button

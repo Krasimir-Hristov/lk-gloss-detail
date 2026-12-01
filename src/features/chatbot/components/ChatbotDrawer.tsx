@@ -98,6 +98,10 @@ export const ChatbotDrawer: React.FC<ChatbotDrawerProps> = ({ onEscapeClose }) =
 			if (isRequestStale()) return;
 
 			if (!response.ok) {
+				if (response.status === 429) {
+					if (!isRequestStale()) replaceLastAssistantIfEmpty(t("rateLimited"));
+					return;
+				}
 				const err: unknown = await response.json().catch(() => ({ error: "Request failed" }));
 				if (isRequestStale()) return;
 				const errorMessage =

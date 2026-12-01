@@ -69,10 +69,11 @@ export const StepSummary: React.FC = () => {
 
 			if (!result.success) {
 				const isDateConflict = result.error === "DATE_TAKEN" || result.error === "DATE_BLOCKED";
+				const isRateLimited = result.error === "TOO_MANY_REQUESTS";
 				if (isDateConflict) {
 					await queryClient.invalidateQueries({ queryKey: ["unavailable-dates"] });
 				}
-				setSubmitError(isDateConflict ? "dateTaken" : "generic");
+				setSubmitError(isDateConflict ? "dateTaken" : isRateLimited ? "rateLimited" : "generic");
 				return;
 			}
 
@@ -111,7 +112,18 @@ export const StepSummary: React.FC = () => {
 
 			{/* Error Feedback Alerts */}
 			{submitError ? (
-				submitError === "dateTaken" ? (
+				submitError === "rateLimited" ? (
+					<div
+						role="alert"
+						aria-live="assertive"
+						className="flex flex-col items-center gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-center"
+					>
+						<div className="flex items-center gap-2 text-amber-300">
+							<AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+							<p className="text-sm font-medium">{t("rateLimited")}</p>
+						</div>
+					</div>
+				) : submitError === "dateTaken" ? (
 					<div
 						role="alert"
 						aria-live="assertive"

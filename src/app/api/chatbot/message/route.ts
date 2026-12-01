@@ -41,6 +41,7 @@ const createChatbotModel = (modelName: string, config: AiModelsConfig) =>
 
 const streamLLMResponse = (
 	messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+	requestSignal?: AbortSignal,
 ): ReadableStream<Uint8Array> => {
 	const config = getAiModelsConfig();
 	const langchainMessages = messages.map((m) => {
@@ -50,15 +51,27 @@ const streamLLMResponse = (
 	});
 
 	const encoder = new TextEncoder();
+	const abortController = new AbortController();
+	const { signal } = abortController;
+
+	if (requestSignal) {
+		if (requestSignal.aborted) {
+			abortController.abort();
+		} else {
+			requestSignal.addEventListener("abort", () => abortController.abort(), { once: true });
+		}
+	}
 
 	return new ReadableStream<Uint8Array>({
 		async start(controller) {
 			let hasEmittedChunk = false;
 
 			const pipeStream = async (modelName: string): Promise<void> => {
+				if (signal.aborted) return;
 				const model = createChatbotModel(modelName, config);
-				const stream = await model.stream(langchainMessages);
+				const stream = await model.stream(langchainMessages, { signal });
 				for await (const chunk of stream) {
+					if (signal.aborted) return;
 					if (typeof chunk.content === "string" && chunk.content.length > 0) {
 						hasEmittedChunk = true;
 						controller.enqueue(
@@ -72,7 +85,7 @@ const streamLLMResponse = (
 				try {
 					await pipeStream(config.chatbot.primaryModel);
 				} catch (primaryErr: unknown) {
-					if (hasEmittedChunk) throw primaryErr;
+					if (signal.aborted || hasEmittedChunk) throw primaryErr;
 					const errMsg = primaryErr instanceof Error ? primaryErr.message : "Unknown error";
 					console.warn(
 						`[chatbot] Primary model (${config.chatbot.primaryModel}) failed: ${errMsg}. Retrying with fallback (${config.chatbot.fallbackModel}).`,
@@ -80,9 +93,15 @@ const streamLLMResponse = (
 					await pipeStream(config.chatbot.fallbackModel);
 				}
 
-				controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-				controller.close();
+				if (!signal.aborted) {
+					controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+					controller.close();
+				}
 			} catch (err: unknown) {
+				if (signal.aborted) {
+					// Stream cancelled by the client; stop silently without a false error log.
+					return;
+				}
 				const msg = err instanceof Error ? err.message : "Stream error";
 				console.error("[chatbot] Stream error:", msg);
 				controller.enqueue(
@@ -90,6 +109,9 @@ const streamLLMResponse = (
 				);
 				controller.close();
 			}
+		},
+		cancel() {
+			abortController.abort();
 		},
 	});
 };
@@ -130,7 +152,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 			{ role: "user", content: message },
 		];
 
-		const stream = streamLLMResponse(messages);
+		const stream = streamLLMResponse(messages, request.signal);
 
 		return new Response(stream, {
 			headers: {
