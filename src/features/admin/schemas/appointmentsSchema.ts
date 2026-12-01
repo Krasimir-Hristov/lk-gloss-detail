@@ -1,21 +1,15 @@
 import { z } from "zod";
 
+import { isValidIsoCalendarDate } from "@/lib/date/berlinDate";
+
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const MS_PER_DAY = 86_400_000;
 const MAX_BLOCK_RANGE_DAYS = 60;
 
 const parseUtcDateMs = (isoDate: string): number | null => {
-	if (!ISO_DATE_REGEX.test(isoDate)) return null;
+	if (!isValidIsoCalendarDate(isoDate)) return null;
 	const [yearStr, monthStr, dayStr] = isoDate.split("-");
-	const year = Number(yearStr);
-	const month = Number(monthStr);
-	const day = Number(dayStr);
-	const ms = Date.UTC(year, month - 1, day);
-	const d = new Date(ms);
-	if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) {
-		return null;
-	}
-	return ms;
+	return Date.UTC(Number(yearStr), Number(monthStr) - 1, Number(dayStr));
 };
 
 export const AppointmentStatusEnum = z.enum(["pending", "confirmed", "completed", "cancelled"]);
@@ -28,7 +22,10 @@ export const UpdateStatusSchema = z.object({
 export type UpdateStatusInput = z.infer<typeof UpdateStatusSchema>;
 
 export const BlockDateSchema = z.object({
-	blocked_date: z.string().regex(ISO_DATE_REGEX, "Invalid date format (YYYY-MM-DD)"),
+	blocked_date: z
+		.string()
+		.regex(ISO_DATE_REGEX, "Invalid date format (YYYY-MM-DD)")
+		.refine(isValidIsoCalendarDate, { message: "Invalid date format (YYYY-MM-DD)" }),
 	reason: z.string().optional(),
 });
 
@@ -81,7 +78,10 @@ export const EditAppointmentSchema = z.object({
 	email: z.string().email("Invalid email address"),
 	phone: z.string().min(6, "Phone number is too short"),
 	car_description: z.string().nullable().optional(),
-	booking_date: z.string().regex(ISO_DATE_REGEX, "Invalid date format (YYYY-MM-DD)"),
+	booking_date: z
+		.string()
+		.regex(ISO_DATE_REGEX, "Invalid date format (YYYY-MM-DD)")
+		.refine(isValidIsoCalendarDate, { message: "Invalid date format (YYYY-MM-DD)" }),
 	status: AppointmentStatusEnum,
 	service_ids: z.array(z.string().uuid()).min(1, "At least one service is required"),
 });

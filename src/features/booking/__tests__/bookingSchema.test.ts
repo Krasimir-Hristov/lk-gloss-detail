@@ -72,6 +72,17 @@ describe("Booking Schemas", () => {
 			expect(BookingDateSchema.safeParse({ bookingDate: "15-08-2026" }).success).toBe(false);
 			expect(BookingDateSchema.safeParse({ bookingDate: "2026/08/15" }).success).toBe(false);
 		});
+
+		it("accepts a valid leap-day date", () => {
+			expect(BookingDateSchema.safeParse({ bookingDate: "2024-02-29" }).success).toBe(true);
+		});
+
+		it("rejects impossible calendar dates", () => {
+			expect(BookingDateSchema.safeParse({ bookingDate: "2026-02-31" }).success).toBe(false);
+			expect(BookingDateSchema.safeParse({ bookingDate: "2026-02-30" }).success).toBe(false);
+			expect(BookingDateSchema.safeParse({ bookingDate: "2026-13-01" }).success).toBe(false);
+			expect(BookingDateSchema.safeParse({ bookingDate: "2026-00-10" }).success).toBe(false);
+		});
 	});
 
 	describe("BookingFormSchema", () => {

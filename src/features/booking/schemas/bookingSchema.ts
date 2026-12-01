@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isValidIsoCalendarDate } from "@/lib/date/berlinDate";
+
 export const BookingClientInfoSchema = z.object({
 	firstName: z.string().trim().min(1, "firstNameRequired").max(100, "firstNameRequired"),
 	lastName: z.string().trim().min(1, "lastNameRequired").max(100, "lastNameRequired"),
@@ -23,7 +25,10 @@ export const PreselectedServicesSchema = z.object({
 });
 
 export const BookingDateSchema = z.object({
-	bookingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "invalidDate"),
+	bookingDate: z
+		.string()
+		.regex(/^\d{4}-\d{2}-\d{2}$/, "invalidDate")
+		.refine(isValidIsoCalendarDate, { message: "invalidDate" }),
 });
 
 export const BookingFormSchema =

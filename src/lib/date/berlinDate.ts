@@ -1,5 +1,26 @@
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
+/**
+ * Returns true only for a real calendar date in YYYY-MM-DD format
+ * (e.g. "2024-02-29" is valid, "2026-02-29" is not). Pure UTC round-trip
+ * check, immune to timezone/DST offsets.
+ */
+export const isValidIsoCalendarDate = (iso: string): boolean => {
+	if (!ISO_DATE_REGEX.test(iso)) return false;
+
+	const [yearStr, monthStr, dayStr] = iso.split("-");
+	const year = Number(yearStr);
+	const month = Number(monthStr);
+	const day = Number(dayStr);
+
+	const utcDate = new Date(Date.UTC(year, month - 1, day));
+	return (
+		utcDate.getUTCFullYear() === year &&
+		utcDate.getUTCMonth() === month - 1 &&
+		utcDate.getUTCDate() === day
+	);
+};
+
 const berlinDateFormatter = new Intl.DateTimeFormat("en-CA", {
 	timeZone: "Europe/Berlin",
 	year: "numeric",

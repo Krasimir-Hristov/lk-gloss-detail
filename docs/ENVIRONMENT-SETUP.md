@@ -86,22 +86,23 @@ flowchart LR
 
 ## 3. Environment Variables Reference Table
 
-| Variable Name                          | Environment     | Required | Description                                               |
-| :------------------------------------- | :-------------- | :------- | :-------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Client & Server | **Yes**  | HTTPS URL of your Supabase project                        |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Client & Server | **Yes**  | Public anonymous API key                                  |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY`        | Client & Server | Optional | Alias for publishable key                                 |
-| `SUPABASE_SECRET_KEY`                  | Server Only     | **Yes**  | Privileged service_role secret key                        |
-| `SUPABASE_SERVICE_ROLE_KEY`            | Server Only     | Optional | Alias for service role key                                |
-| `OPENROUTER_API_KEY`                   | Server Only     | **Yes**  | OpenRouter gateway authentication key                     |
-| `OPENROUTER_BASE_URL`                  | Server Only     | **Yes**  | `https://openrouter.ai/api/v1`                            |
-| `RESEND_API_KEY`                       | Server Only     | **Yes**  | Resend email API key                                      |
-| `CONTACT_EMAIL`                        | Server Only     | **Yes**  | Destination email for contact form submissions            |
-| `NEXT_PUBLIC_SITE_URL`                 | Client & Server | **Yes**  | Canonical site URL (`http://localhost:3000` / production) |
-| `ADMIN_EMAIL`                          | Script Only     | Optional | Used by `scripts/create-admin.ts`                         |
-| `ADMIN_PASSWORD`                       | Script Only     | Optional | Used by `scripts/create-admin.ts`                         |
-| `LANGSMITH_TRACING`                    | Server Only     | Optional | Set to `true` to enable LangSmith tracing                 |
-| `LANGSMITH_API_KEY`                    | Server Only     | Optional | API key from LangChain LangSmith                          |
+| Variable Name                          | Environment     | Required | Description                                                                                   |
+| :------------------------------------- | :-------------- | :------- | :-------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Client & Server | **Yes**  | HTTPS URL of your Supabase project                                                            |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Client & Server | **Yes**  | Public anonymous API key                                                                      |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`        | Client & Server | Optional | Alias for publishable key                                                                     |
+| `SUPABASE_SECRET_KEY`                  | Server Only     | **Yes**  | Privileged service_role secret key                                                            |
+| `SUPABASE_SERVICE_ROLE_KEY`            | Server Only     | Optional | Alias for service role key                                                                    |
+| `BOOKING_RECEIPT_SECRET`               | Server Only     | Optional | HMAC signing key for the booking success receipt cookie (falls back to `SUPABASE_SECRET_KEY`) |
+| `OPENROUTER_API_KEY`                   | Server Only     | **Yes**  | OpenRouter gateway authentication key                                                         |
+| `OPENROUTER_BASE_URL`                  | Server Only     | **Yes**  | `https://openrouter.ai/api/v1`                                                                |
+| `RESEND_API_KEY`                       | Server Only     | **Yes**  | Resend email API key                                                                          |
+| `CONTACT_EMAIL`                        | Server Only     | **Yes**  | Destination email for contact form submissions                                                |
+| `NEXT_PUBLIC_SITE_URL`                 | Client & Server | **Yes**  | Canonical site URL (`http://localhost:3000` / production)                                     |
+| `ADMIN_EMAIL`                          | Script Only     | Optional | Used by `scripts/create-admin.ts`                                                             |
+| `ADMIN_PASSWORD`                       | Script Only     | Optional | Used by `scripts/create-admin.ts`                                                             |
+| `LANGSMITH_TRACING`                    | Server Only     | Optional | Set to `true` to enable LangSmith tracing                                                     |
+| `LANGSMITH_API_KEY`                    | Server Only     | Optional | API key from LangChain LangSmith                                                              |
 
 ---
 
