@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import React from "react";
 
 import { ImageWithFallback } from "@/components/shared/ImageWithFallback";
+import { ServiceUnavailableCard } from "@/components/shared/ServiceUnavailableCard";
 import { Button } from "@/components/ui/Button";
 import { getLocalizedText } from "@/features/admin/types/servicesTypes";
 import { BookingErrorCard } from "@/features/booking/components/BookingErrorCard";
@@ -79,7 +80,7 @@ export const StepServices: React.FC = () => {
 		);
 	}
 
-	if (error || (!isLoading && (!services || services.length === 0))) {
+	if (error) {
 		return (
 			<div className="flex flex-col gap-5">
 				<BookingErrorCard onRetry={() => refetch()} />
@@ -97,6 +98,10 @@ export const StepServices: React.FC = () => {
 				</div>
 			</div>
 		);
+	}
+
+	if (!services || services.length === 0) {
+		return <ServiceUnavailableCard />;
 	}
 
 	return (

@@ -6,6 +6,7 @@ import { AlertCircle, Check, RotateCcw, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { ServiceUnavailableCard } from "@/components/shared/ServiceUnavailableCard";
 import { ServiceSwipeCard } from "@/features/assessment/components/ServiceSwipeCard";
 import { useAssessmentStore } from "@/features/assessment/stores/assessmentStore";
 import {
@@ -81,11 +82,11 @@ export const ServiceSwipeDeck: React.FC<ServiceSwipeDeckProps> = ({ onCompleteAc
 
 	// Notify parent once when all catalog services (including an empty catalog) are reviewed
 	useEffect(() => {
-		if (allReviewed && !hasCompletedRef.current) {
+		if (allReviewed && dbServices.length > 0 && !hasCompletedRef.current) {
 			hasCompletedRef.current = true;
 			onCompleteAction();
 		}
-	}, [allReviewed, onCompleteAction]);
+	}, [allReviewed, dbServices.length, onCompleteAction]);
 
 	const handleRetry = () => {
 		hasCompletedRef.current = false;
@@ -153,6 +154,11 @@ export const ServiceSwipeDeck: React.FC<ServiceSwipeDeckProps> = ({ onCompleteAc
 				</p>
 			</div>
 		);
+	}
+
+	// ── Empty catalog: service temporarily unavailable ─────────────────────
+	if (isSuccess && dbServices.length === 0) {
+		return <ServiceUnavailableCard />;
 	}
 
 	const showComplete = allReviewed || totalCards === 0;
