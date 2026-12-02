@@ -1016,7 +1016,8 @@
 			"contactCallout": "Yine de yanınızdayız! Bizi arayabilir, e-posta gönderebilir veya iletişim formumuzdan bilgilerinizi bırakabilirsiniz:",
 			"phone": "Şimdi ara",
 			"email": "E-posta gönder",
-			"leaveNumber": "İletişim formuna git"
+			"leaveNumber": "İletişim formuna git",
+			"backHome": "Ana sayfaya dön"
 		},
 		"bookingUnavailable": {
 			"title": "Randevu sistemi geçici olarak kullanılamıyor",

@@ -1016,7 +1016,8 @@
 			"contactCallout": "Wir sind dennoch persönlich für Sie da! Rufen Sie uns an, schreiben Sie uns eine E-Mail oder hinterlassen Sie Ihre Kontaktdaten in unserem Kontaktformular:",
 			"phone": "Jetzt anrufen",
 			"email": "E-Mail senden",
-			"leaveNumber": "Zur Kontaktanfrage"
+			"leaveNumber": "Zur Kontaktanfrage",
+			"backHome": "Zur Startseite"
 		},
 		"bookingUnavailable": {
 			"title": "Buchungssystem vorübergehend nicht verfügbar",

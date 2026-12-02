@@ -1016,7 +1016,8 @@
 			"contactCallout": "We are still here for you! Feel free to call us, send us an email, or leave your contact details in our form below:",
 			"phone": "Call now",
 			"email": "Send email",
-			"leaveNumber": "Go to contact form"
+			"leaveNumber": "Go to contact form",
+			"backHome": "Back to homepage"
 		},
 		"bookingUnavailable": {
 			"title": "Booking system temporarily unavailable",

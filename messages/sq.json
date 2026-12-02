@@ -1016,7 +1016,8 @@
 			"contactCallout": "Ne jemi gjithsesi pranë jush! Na telefononi, na dërgoni një email ose lini të dhënat tuaja në formularin tonë të kontaktit:",
 			"phone": "Telefono tani",
 			"email": "Dërgo email",
-			"leaveNumber": "Te formulari i kontaktit"
+			"leaveNumber": "Te formulari i kontaktit",
+			"backHome": "Kthehu në kryefaqe"
 		},
 		"bookingUnavailable": {
 			"title": "Sistemi i rezervimeve përkohësisht i padisponueshëm",
